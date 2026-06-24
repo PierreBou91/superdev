@@ -64,16 +64,23 @@ L'app est conçue pour un **déploiement automatique depuis GitHub vers Dokploy*
    BETTER_AUTH_SECRET=<openssl rand -base64 32>
    BETTER_AUTH_URL=https://<votre-domaine>
    UPLOADS_DIR=/app/uploads
+   ADMIN_NAME=<votre nom>
+   ADMIN_EMAIL=<votre e-mail>
+   ADMIN_PASSWORD=<mot de passe initial>
    ```
 4. **Volume persistant** : montez un volume sur `/app/uploads` pour conserver les
    justificatifs entre les redéploiements.
 5. **Domaine** : ajoutez votre domaine dans Dokploy (TLS automatique).
-6. **Premier admin** : définissez les variables `ADMIN_*` puis lancez
-   `npm run db:seed` une fois (Dokploy → Terminal de l'app). Les migrations, elles,
-   s'appliquent automatiquement au démarrage du conteneur.
+6. **Premier admin** : définissez `ADMIN_NAME`, `ADMIN_EMAIL` et `ADMIN_PASSWORD`
+   dans les variables d'environnement. Au **premier démarrage sur une base vide**,
+   l'app crée automatiquement le compte admin. C'est idempotent : dès qu'un compte
+   existe, l'opération ne fait plus rien (vous pouvez laisser ou retirer les
+   variables `ADMIN_*` après le premier déploiement).
 
-Le conteneur applique automatiquement les migrations au démarrage
-(`docker-entrypoint.sh` → `scripts/migrate.mjs`) avant de lancer le serveur.
+Au démarrage, le conteneur applique d'abord les migrations
+(`docker-entrypoint.sh` → `scripts/migrate.mjs`), puis le serveur Next.js
+amorce le compte admin si besoin (`src/instrumentation.ts` →
+`src/lib/bootstrap-admin.ts`).
 
 ### Tester l'image en local
 
