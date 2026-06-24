@@ -1,0 +1,22 @@
+# Local development database. Production Postgres is provisioned by Dokploy.
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: chalet-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chalet
+      POSTGRES_PASSWORD: chalet
+      POSTGRES_DB: chalet
+    ports:
+      - "5432:5432"
+    volumes:
+      - chalet_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chalet"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  chalet_pgdata:

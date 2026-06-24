@@ -1,0 +1,155 @@
+import {
+  pgTable,
+  pgEnum,
+  text,
+  integer,
+  timestamp,
+  boolean,
+  date,
+} from "drizzle-orm/pg-core";
+import { CATEGORY_KEYS } from "@/lib/categories";
+
+/* ------------------------------------------------------------------ */
+/* Better Auth tables (user/session/account/verification).            */
+/* Field set matches Better Auth core + the admin plugin (role,       */
+/* banned, banReason, banExpires on user; impersonatedBy on session). */
+/* ------------------------------------------------------------------ */
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified")
+    .$defaultFn(() => false)
+    .notNull(),
+  image: text("image"),
+  // admin plugin
+  role: text("role").default("member"),
+  banned: boolean("banned").default(false),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires"),
+  createdAt: timestamp("created_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+  updatedAt: timestamp("updated_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
+
+export const session = pgTable("session", {
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expires_at").notNull(),
+  token: text("token").notNull().unique(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  impersonatedBy: text("impersonated_by"),
+  createdAt: timestamp("created_at").notNull(),
+  updatedAt: timestamp("updated_at").notNull(),
+});
+
+export const account = pgTable("account", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at"),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: timestamp("created_at").notNull(),
+  updatedAt: timestamp("updated_at").notNull(),
+});
+
+export const verification = pgTable("verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").$defaultFn(() => new Date()),
+  updatedAt: timestamp("updated_at").$defaultFn(() => new Date()),
+});
+
+/* ------------------------------------------------------------------ */
+/* Domain tables.                                                     */
+/* ------------------------------------------------------------------ */
+
+export const transactionKind = pgEnum("transaction_kind", [
+  "expense",
+  "income",
+]);
+
+export const categoryEnum = pgEnum(
+  "category",
+  CATEGORY_KEYS as [string, ...string[]],
+);
+
+/**
+ * One row per money movement. `kind` discriminates expense vs income.
+ * `memberId` is the payer (expense) or receiver (income).
+ * Amounts are integer EUR cents. Equal split is computed at read time,
+ * so there are no per-expense share rows.
+ */
+export const transaction = pgTable("transaction", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  kind: transactionKind("kind").notNull(),
+  memberId: text("member_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "restrict" }),
+  amountCents: integer("amount_cents").notNull(),
+  description: text("description").notNull().default(""),
+  category: categoryEnum("category").notNull().default("other"),
+  occurredAt: date("occurred_at").notNull(),
+  createdAt: timestamp("created_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+  updatedAt: timestamp("updated_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
+
+/** Files attached to a transaction (receipts), stored via the storage module. */
+export const attachment = pgTable("attachment", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  transactionId: text("transaction_id")
+    .notNull()
+    .references(() => transaction.id, { onDelete: "cascade" }),
+  storageKey: text("storage_key").notNull(),
+  filename: text("filename").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  createdAt: timestamp("created_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
+
+/** Reimbursement: member A paid member B back. Folds into balances. */
+export const settlement = pgTable("settlement", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  fromUserId: text("from_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "restrict" }),
+  toUserId: text("to_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "restrict" }),
+  amountCents: integer("amount_cents").notNull(),
+  note: text("note").notNull().default(""),
+  settledAt: date("settled_at").notNull(),
+  createdAt: timestamp("created_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
+
+export type User = typeof user.$inferSelect;
+export type Transaction = typeof transaction.$inferSelect;
+export type NewTransaction = typeof transaction.$inferInsert;
+export type Attachment = typeof attachment.$inferSelect;
+export type Settlement = typeof settlement.$inferSelect;
+export type NewSettlement = typeof settlement.$inferInsert;
