@@ -1,14 +1,17 @@
 import { PageHeader } from "@/components/page-header";
 import { TransactionsTable } from "@/components/transactions/transactions-table";
+import { ExportMenu } from "@/components/transactions/export-menu";
 import { requireUser } from "@/lib/session";
 import { getMembers } from "@/lib/members";
+import { getActiveCategories } from "@/lib/categories";
 import { getTransactions, getAttachments } from "@/lib/queries";
 import { t } from "@/lib/i18n";
 
 export default async function TransactionsPage() {
   const user = await requireUser();
-  const [members, transactions, attachments] = await Promise.all([
+  const [members, categories, transactions, attachments] = await Promise.all([
     getMembers(),
+    getActiveCategories(),
     getTransactions(),
     getAttachments(),
   ]);
@@ -18,10 +21,12 @@ export default async function TransactionsPage() {
       <PageHeader
         title={t.transactions.title}
         description="Saisissez les dépenses et les revenus du chalet."
+        action={<ExportMenu />}
       />
       <TransactionsTable
         transactions={transactions}
         members={members}
+        categories={categories.map((c) => ({ id: c.id, label: c.label }))}
         currentUserId={user.id}
         isAdmin={user.role === "admin"}
         attachments={attachments}

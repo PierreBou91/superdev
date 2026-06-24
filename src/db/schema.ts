@@ -7,7 +7,6 @@ import {
   boolean,
   date,
 } from "drizzle-orm/pg-core";
-import { CATEGORY_KEYS } from "@/lib/categories";
 
 /* ------------------------------------------------------------------ */
 /* Better Auth tables (user/session/account/verification).            */
@@ -86,10 +85,22 @@ export const transactionKind = pgEnum("transaction_kind", [
   "income",
 ]);
 
-export const categoryEnum = pgEnum(
-  "category",
-  CATEGORY_KEYS as [string, ...string[]],
-);
+/**
+ * Admin-managed categories (shared by expenses and income). Soft-deleted via
+ * `archived` so existing transactions keep their category. Default rows are
+ * seeded by the migration using stable slug ids; admin-created rows use a uuid.
+ */
+export const category = pgTable("category", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  label: text("label").notNull(),
+  position: integer("position").notNull().default(0),
+  archived: boolean("archived").notNull().default(false),
+  createdAt: timestamp("created_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
 
 /**
  * One row per money movement. `kind` discriminates expense vs income.
@@ -105,7 +116,10 @@ export const transaction = pgTable("transaction", {
     .references(() => user.id, { onDelete: "restrict" }),
   amountCents: integer("amount_cents").notNull(),
   description: text("description").notNull().default(""),
-  category: categoryEnum("category").notNull().default("other"),
+  categoryId: text("category_id")
+    .notNull()
+    .default("other")
+    .references(() => category.id, { onDelete: "restrict" }),
   occurredAt: date("occurred_at").notNull(),
   createdAt: timestamp("created_at")
     .$defaultFn(() => new Date())
@@ -148,6 +162,7 @@ export const settlement = pgTable("settlement", {
 });
 
 export type User = typeof user.$inferSelect;
+export type Category = typeof category.$inferSelect;
 export type Transaction = typeof transaction.$inferSelect;
 export type NewTransaction = typeof transaction.$inferInsert;
 export type Attachment = typeof attachment.$inferSelect;

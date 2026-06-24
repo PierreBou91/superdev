@@ -1,5 +1,5 @@
 {
-  "id": "02666d8c-58d6-4993-9195-99e3e76c0941",
+  "id": "1c7dba38-5777-42bf-ae3c-2d96b60d4363",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -172,6 +172,51 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.category": {
+      "name": "category",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "archived": {
+          "name": "archived",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -386,10 +431,9 @@
           "notNull": true,
           "default": "''"
         },
-        "category": {
-          "name": "category",
-          "type": "category",
-          "typeSchema": "public",
+        "category_id": {
+          "name": "category_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
           "default": "'other'"
@@ -421,6 +465,19 @@
           "tableTo": "user",
           "columnsFrom": [
             "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "transaction_category_id_category_id_fk": {
+          "name": "transaction_category_id_category_id_fk",
+          "tableFrom": "transaction",
+          "tableTo": "category",
+          "columnsFrom": [
+            "category_id"
           ],
           "columnsTo": [
             "id"
@@ -575,21 +632,6 @@
     }
   },
   "enums": {
-    "public.category": {
-      "name": "category",
-      "schema": "public",
-      "values": [
-        "taxes",
-        "condo_fees",
-        "utilities",
-        "insurance",
-        "repairs",
-        "furniture",
-        "cleaning",
-        "rental_income",
-        "other"
-      ]
-    },
     "public.transaction_kind": {
       "name": "transaction_kind",
       "schema": "public",

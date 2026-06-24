@@ -1,4 +1,3 @@
-CREATE TYPE "public"."category" AS ENUM('taxes', 'condo_fees', 'utilities', 'insurance', 'repairs', 'furniture', 'cleaning', 'rental_income', 'other');--> statement-breakpoint
 CREATE TYPE "public"."transaction_kind" AS ENUM('expense', 'income');--> statement-breakpoint
 CREATE TABLE "account" (
 	"id" text PRIMARY KEY NOT NULL,
@@ -23,6 +22,14 @@ CREATE TABLE "attachment" (
 	"filename" text NOT NULL,
 	"mime_type" text NOT NULL,
 	"size_bytes" integer NOT NULL,
+	"created_at" timestamp NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "category" (
+	"id" text PRIMARY KEY NOT NULL,
+	"label" text NOT NULL,
+	"position" integer DEFAULT 0 NOT NULL,
+	"archived" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp NOT NULL
 );
 --> statement-breakpoint
@@ -55,7 +62,7 @@ CREATE TABLE "transaction" (
 	"member_id" text NOT NULL,
 	"amount_cents" integer NOT NULL,
 	"description" text DEFAULT '' NOT NULL,
-	"category" "category" DEFAULT 'other' NOT NULL,
+	"category_id" text DEFAULT 'other' NOT NULL,
 	"occurred_at" date NOT NULL,
 	"created_at" timestamp NOT NULL,
 	"updated_at" timestamp NOT NULL
@@ -90,4 +97,16 @@ ALTER TABLE "attachment" ADD CONSTRAINT "attachment_transaction_id_transaction_i
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "settlement" ADD CONSTRAINT "settlement_from_user_id_user_id_fk" FOREIGN KEY ("from_user_id") REFERENCES "public"."user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "settlement" ADD CONSTRAINT "settlement_to_user_id_user_id_fk" FOREIGN KEY ("to_user_id") REFERENCES "public"."user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "transaction" ADD CONSTRAINT "transaction_member_id_user_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."user"("id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "transaction" ADD CONSTRAINT "transaction_member_id_user_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."user"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "transaction" ADD CONSTRAINT "transaction_category_id_category_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."category"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+INSERT INTO "category" ("id", "label", "position", "archived", "created_at") VALUES
+	('taxes', 'Taxes & impôts', 1, false, now()),
+	('condo_fees', 'Charges de copropriété', 2, false, now()),
+	('utilities', 'Énergie & eau', 3, false, now()),
+	('insurance', 'Assurance', 4, false, now()),
+	('repairs', 'Réparations & entretien', 5, false, now()),
+	('furniture', 'Mobilier & équipement', 6, false, now()),
+	('cleaning', 'Ménage', 7, false, now()),
+	('rental_income', 'Revenus locatifs', 8, false, now()),
+	('other', 'Autre', 9, false, now())
+ON CONFLICT ("id") DO NOTHING;

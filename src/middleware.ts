@@ -25,14 +25,13 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Keep logged-in users out of the login page.
-  if (pathname === "/login" && hasSession) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-
+  // Note: redirecting logged-in users away from /login is handled in the login
+  // page via a real session check (auth.api.getSession), NOT here — an
+  // optimistic cookie-presence check would loop forever against a stale cookie
+  // (page redirects to /login, middleware redirects back).
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/transactions/:path*", "/settlements/:path*", "/reports/:path*", "/admin/:path*", "/login"],
+  matcher: ["/dashboard/:path*", "/transactions/:path*", "/settlements/:path*", "/reports/:path*", "/admin/:path*"],
 };

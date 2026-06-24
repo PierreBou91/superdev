@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRight, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Member } from "@/lib/members";
 import type { SettlementRow } from "@/lib/queries";
 import {
   createSettlement,
+  updateSettlement,
   deleteSettlement,
 } from "@/app/actions/settlements";
 import { parseAmountToCents, formatCents, formatDate } from "@/lib/format";
@@ -56,10 +57,20 @@ export function SettlementsManager({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<SettlementRow | null>(null);
   const [deleting, setDeleting] = useState<SettlementRow | null>(null);
 
-  function canDelete(s: SettlementRow) {
+  function canEdit(s: SettlementRow) {
     return isAdmin || s.fromUserId === currentUserId || s.toUserId === currentUserId;
+  }
+
+  function openCreate() {
+    setEditing(null);
+    setOpen(true);
+  }
+  function openEdit(s: SettlementRow) {
+    setEditing(s);
+    setOpen(true);
   }
 
   async function confirmDelete() {
@@ -77,7 +88,7 @@ export function SettlementsManager({
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button size="sm" onClick={() => setOpen(true)}>
+        <Button size="sm" onClick={openCreate}>
           <Plus className="size-4" />
           {t.settlements.add}
         </Button>
@@ -114,16 +125,26 @@ export function SettlementsManager({
                   {formatCents(s.amountCents)}
                 </TableCell>
                 <TableCell>
-                  <div className="flex justify-end">
-                    {canDelete(s) ? (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t.common.delete}
-                        onClick={() => setDeleting(s)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
+                  <div className="flex justify-end gap-1">
+                    {canEdit(s) ? (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t.common.edit}
+                          onClick={() => openEdit(s)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t.common.delete}
+                          onClick={() => setDeleting(s)}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
                     )}
@@ -150,6 +171,7 @@ export function SettlementsManager({
         onOpenChange={setOpen}
         members={members}
         currentUserId={currentUserId}
+        editing={editing}
         onSaved={() => router.refresh()}
       />
 
@@ -180,12 +202,14 @@ function SettlementDialog({
   onOpenChange,
   members,
   currentUserId,
+  editing,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   members: Member[];
   currentUserId: string;
+  editing?: SettlementRow | null;
   onSaved: () => void;
 }) {
   const [fromUserId, setFromUserId] = useState(currentUserId);
@@ -194,6 +218,26 @@ function SettlementDialog({
   const [note, setNote] = useState("");
   const [settledAt, setSettledAt] = useState(todayISO());
   const [submitting, setSubmitting] = useState(false);
+
+  // Hydrate fields whenever the dialog opens (edit) or resets (create).
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!open) return;
+    if (editing) {
+      setFromUserId(editing.fromUserId);
+      setToUserId(editing.toUserId);
+      setAmount((editing.amountCents / 100).toFixed(2).replace(".", ","));
+      setNote(editing.note);
+      setSettledAt(editing.settledAt);
+    } else {
+      setFromUserId(currentUserId);
+      setToUserId("");
+      setAmount("");
+      setNote("");
+      setSettledAt(todayISO());
+    }
+  }, [open, editing, currentUserId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -207,24 +251,20 @@ function SettlementDialog({
       return;
     }
     setSubmitting(true);
-    const res = await createSettlement({
-      fromUserId,
-      toUserId,
-      amountCents,
-      note,
-      settledAt,
-    });
+    const payload = { fromUserId, toUserId, amountCents, note, settledAt };
+    const res = editing
+      ? await updateSettlement(editing.id, payload)
+      : await createSettlement(payload);
     setSubmitting(false);
     if (!res.ok) {
       toast.error(res.error);
       return;
     }
-    toast.success("Remboursement enregistré.");
+    toast.success(
+      editing ? "Remboursement modifié." : "Remboursement enregistré.",
+    );
     onSaved();
     onOpenChange(false);
-    setAmount("");
-    setNote("");
-    setToUserId("");
   }
 
   const memberName = (id: string) => members.find((m) => m.id === id)?.name ?? "";
@@ -233,7 +273,9 @@ function SettlementDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-heading">{t.settlements.add}</DialogTitle>
+          <DialogTitle className="font-heading">
+            {editing ? t.settlements.edit : t.settlements.add}
+          </DialogTitle>
           <DialogDescription className="sr-only">
             {t.settlements.title}
           </DialogDescription>

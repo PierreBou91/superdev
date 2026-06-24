@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { CATEGORY_KEYS } from "@/lib/categories";
 
 const isoDate = z
   .string()
@@ -14,7 +13,7 @@ export const transactionInput = z.object({
     .max(1_000_000_00, "Montant trop élevé"),
   memberId: z.string().min(1, "Membre requis"),
   description: z.string().trim().max(500).default(""),
-  category: z.enum(CATEGORY_KEYS as [string, ...string[]]),
+  categoryId: z.string().min(1, "Catégorie requise"),
   occurredAt: isoDate,
 });
 export type TransactionInput = z.infer<typeof transactionInput>;

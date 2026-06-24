@@ -11,14 +11,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatCents, formatCentsSigned } from "@/lib/format";
-import { categoryLabel } from "@/lib/categories";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type ReportTxn = {
   kind: "expense" | "income";
   amountCents: number;
-  category: string;
+  categoryId: string;
+  categoryLabel: string | null;
   occurredAt: string;
 };
 
@@ -49,15 +49,22 @@ export function ReportsView({ transactions }: { transactions: ReportTxn[] }) {
   }, [filtered]);
 
   const byCategory = useMemo(() => {
-    const map = new Map<string, { expense: number; income: number }>();
+    const map = new Map<
+      string,
+      { label: string; expense: number; income: number }
+    >();
     for (const tx of filtered) {
-      const entry = map.get(tx.category) ?? { expense: 0, income: 0 };
+      const entry = map.get(tx.categoryId) ?? {
+        label: tx.categoryLabel ?? tx.categoryId,
+        expense: 0,
+        income: 0,
+      };
       if (tx.kind === "income") entry.income += tx.amountCents;
       else entry.expense += tx.amountCents;
-      map.set(tx.category, entry);
+      map.set(tx.categoryId, entry);
     }
-    const rows = [...map.entries()].map(([category, v]) => ({
-      category,
+    const rows = [...map.entries()].map(([categoryId, v]) => ({
+      categoryId,
       ...v,
       total: v.expense + v.income,
     }));
@@ -156,11 +163,9 @@ export function ReportsView({ transactions }: { transactions: ReportTxn[] }) {
           ) : (
             <ul className="space-y-4">
               {byCategory.map((row) => (
-                <li key={row.category} className="space-y-1.5">
+                <li key={row.categoryId} className="space-y-1.5">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium">
-                      {categoryLabel(row.category)}
-                    </span>
+                    <span className="font-medium">{row.label}</span>
                     <span className="tabular-nums text-muted-foreground">
                       {row.income > 0 && (
                         <span className="text-positive">

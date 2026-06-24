@@ -34,7 +34,7 @@ export async function createTransaction(
       memberId: parsed.data.memberId,
       amountCents: parsed.data.amountCents,
       description: parsed.data.description,
-      category: parsed.data.category,
+      categoryId: parsed.data.categoryId,
       occurredAt: parsed.data.occurredAt,
     })
     .returning({ id: transaction.id });
@@ -73,7 +73,7 @@ export async function updateTransaction(
       memberId: parsed.data.memberId,
       amountCents: parsed.data.amountCents,
       description: parsed.data.description,
-      category: parsed.data.category,
+      categoryId: parsed.data.categoryId,
       occurredAt: parsed.data.occurredAt,
       updatedAt: new Date(),
     })

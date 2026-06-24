@@ -14,7 +14,6 @@ import {
   deleteAttachment,
 } from "@/app/actions/attachments";
 import { parseAmountToCents } from "@/lib/format";
-import { CATEGORIES, categoryLabel, type CategoryKey } from "@/lib/categories";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -42,11 +41,13 @@ function todayISO() {
 }
 
 type Kind = "expense" | "income";
+type CategoryChoice = { id: string; label: string };
 
 export function TransactionDialog({
   open,
   onOpenChange,
   members,
+  categories,
   currentUserId,
   editing,
   attachments = [],
@@ -55,6 +56,7 @@ export function TransactionDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   members: Member[];
+  categories: CategoryChoice[];
   currentUserId: string;
   editing?: TransactionRow | null;
   attachments?: AttachmentRow[];
@@ -65,10 +67,24 @@ export function TransactionDialog({
   const [kind, setKind] = useState<Kind>("expense");
   const [amount, setAmount] = useState("");
   const [memberId, setMemberId] = useState(currentUserId);
-  const [category, setCategory] = useState<CategoryKey>("other");
+  const [categoryId, setCategoryId] = useState<string>(
+    categories[0]?.id ?? "other",
+  );
   const [occurredAt, setOccurredAt] = useState(todayISO());
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Include the edited transaction's (possibly archived) category so the select
+  // can still show it, even when it's no longer in the active list.
+  const categoryChoices: CategoryChoice[] =
+    editing && !categories.some((c) => c.id === editing.categoryId)
+      ? [
+          { id: editing.categoryId, label: editing.categoryLabel ?? editing.categoryId },
+          ...categories,
+        ]
+      : categories;
+  const categoryLabelOf = (id: string) =>
+    categoryChoices.find((c) => c.id === id)?.label ?? id;
 
   // Hydrate fields whenever the dialog opens (edit) or resets (create).
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -80,18 +96,18 @@ export function TransactionDialog({
       setKind(editing.kind);
       setAmount((editing.amountCents / 100).toFixed(2).replace(".", ","));
       setMemberId(editing.memberId);
-      setCategory(editing.category as CategoryKey);
+      setCategoryId(editing.categoryId);
       setOccurredAt(editing.occurredAt);
       setDescription(editing.description);
     } else {
       setKind("expense");
       setAmount("");
       setMemberId(currentUserId);
-      setCategory("other");
+      setCategoryId(categories[0]?.id ?? "other");
       setOccurredAt(todayISO());
       setDescription("");
     }
-  }, [open, editing, currentUserId]);
+  }, [open, editing, currentUserId, categories]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   async function submit(e: React.FormEvent) {
@@ -107,7 +123,7 @@ export function TransactionDialog({
       amountCents,
       memberId,
       description,
-      category,
+      categoryId,
       occurredAt,
     };
     let txId: string;
@@ -237,16 +253,16 @@ export function TransactionDialog({
           <div className="space-y-2">
             <Label>{t.transactions.category}</Label>
             <Select
-              value={category}
-              onValueChange={(v) => v && setCategory(v as CategoryKey)}
+              value={categoryId}
+              onValueChange={(v) => v && setCategoryId(v)}
             >
               <SelectTrigger className="w-full">
-                <SelectValue>{(v) => categoryLabel(v as string)}</SelectValue>
+                <SelectValue>{(v) => categoryLabelOf(v as string)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {(Object.keys(CATEGORIES) as CategoryKey[]).map((key) => (
-                  <SelectItem key={key} value={key}>
-                    {CATEGORIES[key]}
+                {categoryChoices.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.label}
                   </SelectItem>
                 ))}
               </SelectContent>

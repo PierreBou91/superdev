@@ -10,7 +10,8 @@ export default async function ReportsPage() {
   const data = transactions.map((tx) => ({
     kind: tx.kind,
     amountCents: tx.amountCents,
-    category: tx.category,
+    categoryId: tx.categoryId,
+    categoryLabel: tx.categoryLabel,
     occurredAt: tx.occurredAt,
   }));
 

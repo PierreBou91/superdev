@@ -8,8 +8,8 @@ import type { Member } from "@/lib/members";
 import type { TransactionRow, AttachmentRow } from "@/lib/queries";
 import { deleteTransaction } from "@/app/actions/transactions";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
+import { AttachmentPreviewDialog } from "@/components/attachment-preview";
 import { formatCents, formatDate } from "@/lib/format";
-import { categoryLabel, CATEGORIES, type CategoryKey } from "@/lib/categories";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -43,12 +43,14 @@ type Filter = "all" | "expense" | "income";
 export function TransactionsTable({
   transactions,
   members,
+  categories,
   currentUserId,
   isAdmin,
   attachments,
 }: {
   transactions: TransactionRow[];
   members: Member[];
+  categories: { id: string; label: string }[];
   currentUserId: string;
   isAdmin: boolean;
   attachments: AttachmentRow[];
@@ -69,13 +71,14 @@ export function TransactionsTable({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<TransactionRow | null>(null);
   const [deleting, setDeleting] = useState<TransactionRow | null>(null);
+  const [previewing, setPreviewing] = useState<AttachmentRow[] | null>(null);
 
   const filtered = useMemo(
     () =>
       transactions.filter(
         (tx) =>
           (kindFilter === "all" || tx.kind === kindFilter) &&
-          (categoryFilter === "all" || tx.category === categoryFilter) &&
+          (categoryFilter === "all" || tx.categoryId === categoryFilter) &&
           (memberFilter === "all" || tx.memberId === memberFilter),
       ),
     [transactions, kindFilter, categoryFilter, memberFilter],
@@ -131,14 +134,18 @@ export function TransactionsTable({
         <Select value={categoryFilter} onValueChange={(v) => v && setCategoryFilter(v)}>
           <SelectTrigger size="sm" className="w-48">
             <SelectValue>
-              {(v) => (v === "all" ? t.common.all : categoryLabel(v as string))}
+              {(v) =>
+                v === "all"
+                  ? t.common.all
+                  : (categories.find((c) => c.id === v)?.label ?? (v as string))
+              }
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t.common.all}</SelectItem>
-            {(Object.keys(CATEGORIES) as CategoryKey[]).map((key) => (
-              <SelectItem key={key} value={key}>
-                {CATEGORIES[key]}
+            {categories.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -199,13 +206,25 @@ export function TransactionsTable({
                         )}
                       </span>
                       {nAttach > 0 && (
-                        <Paperclip className="size-3.5 shrink-0 text-muted-foreground" />
+                        <button
+                          type="button"
+                          aria-label={t.transactions.attachments}
+                          onClick={() =>
+                            setPreviewing(attachmentsByTx.get(tx.id) ?? [])
+                          }
+                          className="flex shrink-0 items-center gap-0.5 rounded text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          <Paperclip className="size-3.5" />
+                          {nAttach > 1 && (
+                            <span className="text-xs">{nAttach}</span>
+                          )}
+                        </button>
                       )}
                     </span>
                   </TableCell>
                   <TableCell>
                     <Badge variant="secondary" className="font-normal">
-                      {categoryLabel(tx.category)}
+                      {tx.categoryLabel ?? tx.categoryId}
                     </Badge>
                   </TableCell>
                   <TableCell>{tx.memberName}</TableCell>
@@ -261,10 +280,16 @@ export function TransactionsTable({
         </Table>
       </div>
 
+      <AttachmentPreviewDialog
+        attachments={previewing}
+        onOpenChange={(o) => !o && setPreviewing(null)}
+      />
+
       <TransactionDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         members={members}
+        categories={categories}
         currentUserId={currentUserId}
         editing={editing}
         attachments={editing ? (attachmentsByTx.get(editing.id) ?? []) : []}
