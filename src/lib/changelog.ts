@@ -10,6 +10,16 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.3",
+    date: "2026-06-27",
+    changes: [
+      "Réservations : un calendrier montre d’un coup d’œil les périodes occupées (colorées par membre) et libres.",
+      "Création guidée d’une réservation — séjour ou location — avec sélection des dates ; les chevauchements sont empêchés.",
+      "Vue liste des réservations, regroupées « à venir » et « passées ».",
+      "Pour une location, enregistrement du revenu correspondant en un clic.",
+    ],
+  },
+  {
     version: "1.2",
     date: "2026-06-27",
     changes: [

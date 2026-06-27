@@ -8,6 +8,7 @@ import {
   ReceiptText,
   ArrowLeftRight,
   TrendingUp,
+  CalendarDays,
   Users,
   LogOut,
   Menu,
@@ -27,6 +28,7 @@ const NAV = [
   { href: "/dashboard", label: t.nav.dashboard, icon: LayoutDashboard },
   { href: "/transactions", label: t.nav.transactions, icon: ReceiptText },
   { href: "/settlements", label: t.nav.settlements, icon: ArrowLeftRight },
+  { href: "/reservations", label: t.nav.bookings, icon: CalendarDays },
   { href: "/reports", label: t.nav.reports, icon: TrendingUp },
 ];
 
