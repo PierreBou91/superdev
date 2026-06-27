@@ -10,7 +10,7 @@ export default async function AdminPage() {
     <div>
       <PageHeader
         title={t.admin.title}
-        description="Créez et gérez les comptes des membres du chalet."
+        description="Créez et gérez les comptes des membres du 556."
       />
       <AdminTabs />
       <UsersManager currentUserId={admin.id} />

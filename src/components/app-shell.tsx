@@ -19,6 +19,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
+import { CURRENT_VERSION } from "@/lib/changelog";
 
 type NavUser = { name: string; email: string; role?: string | null };
 
@@ -88,22 +89,30 @@ function UserFooter({ user }: { user: NavUser }) {
     router.refresh();
   }
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-sidebar-border px-2 pt-3">
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{user.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+    <div className="space-y-2 border-t border-sidebar-border pt-3">
+      <div className="flex items-center justify-between gap-2 px-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium">{user.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+        </div>
+        <div className="flex shrink-0 items-center">
+          <ThemeToggle />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t.nav.logout}
+            onClick={logout}
+          >
+            <LogOut className="size-4" />
+          </Button>
+        </div>
       </div>
-      <div className="flex shrink-0 items-center">
-        <ThemeToggle />
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t.nav.logout}
-          onClick={logout}
-        >
-          <LogOut className="size-4" />
-        </Button>
-      </div>
+      <Link
+        href="/nouveautes"
+        className="block px-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+      >
+        {t.nav.whatsNew} · v{CURRENT_VERSION}
+      </Link>
     </div>
   );
 }

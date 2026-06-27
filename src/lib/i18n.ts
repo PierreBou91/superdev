@@ -4,9 +4,9 @@
  */
 export const t = {
   app: {
-    name: "Le Chalet",
+    name: "Au 556",
     place: "Superdévoluy",
-    tagline: "Les comptes du chalet familial, au chaud.",
+    tagline: "Les comptes du 556, au chaud.",
   },
   nav: {
     dashboard: "Tableau de bord",
@@ -16,10 +16,11 @@ export const t = {
     admin: "Administration",
     logout: "Se déconnecter",
     theme: "Thème",
+    whatsNew: "Nouveautés",
   },
   auth: {
     loginTitle: "Connexion",
-    loginSubtitle: "Accédez aux comptes du chalet.",
+    loginSubtitle: "Accédez aux comptes du 556.",
     email: "Adresse e-mail",
     password: "Mot de passe",
     signIn: "Se connecter",
@@ -122,5 +123,10 @@ export const t = {
     empty: "Aucune catégorie.",
     archivedHint:
       "Les catégories archivées restent sur les opérations existantes mais ne sont plus proposées à la saisie.",
+  },
+  changelog: {
+    title: "Nouveautés",
+    subtitle: "L’évolution de l’application, au fil des versions.",
+    version: "Version",
   },
 } as const;

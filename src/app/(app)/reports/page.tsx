@@ -19,7 +19,7 @@ export default async function ReportsPage() {
     <div>
       <PageHeader
         title={t.reports.title}
-        description="Le chalet est-il rentable ? Comparez revenus et dépenses."
+        description="L’appartement est-il rentable ? Comparez revenus et dépenses."
       />
       <ReportsView transactions={data} />
     </div>
