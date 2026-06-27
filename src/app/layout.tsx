@@ -23,9 +23,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Le Chalet · Superdévoluy",
+  title: "Au 556 · Superdévoluy",
   description:
-    "Gestion des dépenses et revenus du chalet familial à Superdévoluy.",
+    "Gestion des dépenses et revenus de l’appartement familial à Superdévoluy.",
 };
 
 export default function RootLayout({

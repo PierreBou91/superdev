@@ -20,7 +20,7 @@ export default async function TransactionsPage() {
     <div>
       <PageHeader
         title={t.transactions.title}
-        description="Saisissez les dépenses et les revenus du chalet."
+        description="Saisissez les dépenses et les revenus du 556."
         action={<ExportMenu />}
       />
       <TransactionsTable

@@ -186,7 +186,7 @@ export function TransactionDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="min-w-0 space-y-4">
           {/* Kind toggle */}
           <div className="grid grid-cols-2 gap-2">
             {(["expense", "income"] as Kind[]).map((k) => (
@@ -311,7 +311,7 @@ export function TransactionDialog({
                 ))}
               </ul>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <input
                 ref={fileRef}
                 type="file"
@@ -323,13 +323,14 @@ export function TransactionDialog({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="shrink-0"
                 onClick={() => fileRef.current?.click()}
               >
                 <Paperclip className="size-4" />
                 {t.transactions.addAttachment}
               </Button>
               {file && (
-                <span className="truncate text-sm text-muted-foreground">
+                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
                   {file.name}
                 </span>
               )}

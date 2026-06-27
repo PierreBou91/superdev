@@ -57,7 +57,7 @@ function csvResponse(body: string, filename: string): NextResponse {
   });
 }
 
-const ZIP_README = `Le Chalet — export
+const ZIP_README = `Au 556 — export
 
 - depenses-revenus.csv : toutes les dépenses et revenus.
 - remboursements.csv : tous les remboursements entre membres.
@@ -118,7 +118,7 @@ export async function GET(
     return new NextResponse(zipped as unknown as BodyInit, {
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="chalet-export.zip"`,
+        "Content-Disposition": `attachment; filename="au-556-export.zip"`,
       },
     });
   }

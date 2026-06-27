@@ -4,7 +4,7 @@ import { admin } from "better-auth/plugins";
 import { db, schema } from "@/db";
 
 export const auth = betterAuth({
-  appName: "Le Chalet",
+  appName: "Au 556",
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {
