@@ -18,6 +18,28 @@ export const transactionInput = z.object({
 });
 export type TransactionInput = z.infer<typeof transactionInput>;
 
+export const bookingInput = z
+  .object({
+    kind: z.enum(["sejour", "location"]),
+    startDate: isoDate,
+    endDate: isoDate,
+    memberId: z.string().min(1, "Membre requis"),
+    renterName: z.string().trim().max(200).default(""),
+    priceCents: z
+      .number()
+      .int("Montant invalide")
+      .positive("Le montant doit être positif")
+      .max(1_000_000_00, "Montant trop élevé")
+      .nullable()
+      .optional(),
+    notes: z.string().trim().max(1000).default(""),
+  })
+  .refine((v) => v.endDate > v.startDate, {
+    message: "La date de départ doit être après l’arrivée",
+    path: ["endDate"],
+  });
+export type BookingInput = z.infer<typeof bookingInput>;
+
 export const settlementInput = z
   .object({
     fromUserId: z.string().min(1, "Membre requis"),

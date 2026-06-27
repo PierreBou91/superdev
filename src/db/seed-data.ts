@@ -9,7 +9,7 @@ import { admin } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { db } from "./index";
 import * as schema from "./schema";
-import { user, transaction, settlement } from "./schema";
+import { user, transaction, settlement, booking } from "./schema";
 
 const seedAuth = betterAuth({
   database: drizzleAdapter(db, {
@@ -49,6 +49,7 @@ async function main() {
   const hugo = await ensureMember("Hugo", "hugo@chalet.local");
 
   // Reset
+  await db.delete(booking);
   await db.delete(settlement);
   await db.delete(transaction);
 
@@ -77,7 +78,14 @@ async function main() {
     settledAt: "2026-03-10",
   });
 
-  console.log(`✓ Seeded ${rows.length} transactions + 1 settlement.`);
+  // Sample bookings (nights model: end date exclusive)
+  await db.insert(booking).values([
+    { kind: "sejour", memberId: lea, startDate: "2026-02-13", endDate: "2026-02-16", notes: "Week-end ski" },
+    { kind: "location", memberId: pierre, startDate: "2026-02-20", endDate: "2026-02-27", renterName: "Famille Martin", priceCents: 110_000, notes: "Vacances de février" },
+    { kind: "sejour", memberId: camille, startDate: "2026-04-04", endDate: "2026-04-07" },
+  ]);
+
+  console.log(`✓ Seeded ${rows.length} transactions + 1 settlement + 3 bookings.`);
 }
 
 main()

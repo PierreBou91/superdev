@@ -43,6 +43,16 @@ function todayISO() {
 type Kind = "expense" | "income";
 type CategoryChoice = { id: string; label: string };
 
+/** Optional initial values for create mode (e.g. from a booking). */
+export type TransactionPrefill = {
+  kind?: Kind;
+  amountCents?: number;
+  memberId?: string;
+  categoryId?: string;
+  occurredAt?: string;
+  description?: string;
+};
+
 export function TransactionDialog({
   open,
   onOpenChange,
@@ -51,6 +61,7 @@ export function TransactionDialog({
   currentUserId,
   editing,
   attachments = [],
+  prefill,
   onSaved,
 }: {
   open: boolean;
@@ -60,6 +71,7 @@ export function TransactionDialog({
   currentUserId: string;
   editing?: TransactionRow | null;
   attachments?: AttachmentRow[];
+  prefill?: TransactionPrefill;
   onSaved: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -100,14 +112,18 @@ export function TransactionDialog({
       setOccurredAt(editing.occurredAt);
       setDescription(editing.description);
     } else {
-      setKind("expense");
-      setAmount("");
-      setMemberId(currentUserId);
-      setCategoryId(categories[0]?.id ?? "other");
-      setOccurredAt(todayISO());
-      setDescription("");
+      setKind(prefill?.kind ?? "expense");
+      setAmount(
+        prefill?.amountCents != null
+          ? (prefill.amountCents / 100).toFixed(2).replace(".", ",")
+          : "",
+      );
+      setMemberId(prefill?.memberId ?? currentUserId);
+      setCategoryId(prefill?.categoryId ?? categories[0]?.id ?? "other");
+      setOccurredAt(prefill?.occurredAt ?? todayISO());
+      setDescription(prefill?.description ?? "");
     }
-  }, [open, editing, currentUserId, categories]);
+  }, [open, editing, currentUserId, categories, prefill]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   async function submit(e: React.FormEvent) {

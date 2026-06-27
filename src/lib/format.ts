@@ -37,3 +37,22 @@ const dateFmt = new Intl.DateTimeFormat("fr-FR", {
 export function formatDate(date: Date | string): string {
   return dateFmt.format(typeof date === "string" ? new Date(date) : date);
 }
+
+/** Parse an ISO "yyyy-mm-dd" string into a local Date (no timezone shift). */
+export function parseISODate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** Format a local Date back to ISO "yyyy-mm-dd". */
+export function toISODate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** Format an ISO date string in French short form, timezone-safe. */
+export function formatISODate(iso: string): string {
+  return dateFmt.format(parseISODate(iso));
+}

@@ -161,6 +161,34 @@ export const settlement = pgTable("settlement", {
     .notNull(),
 });
 
+export const bookingKind = pgEnum("booking_kind", ["sejour", "location"]);
+
+/**
+ * A booked period in the flat. Nights model: [startDate, endDate) — the
+ * departure day is free for a new arrival (turnover). `memberId` is the member
+ * the booking is attributed to (who's staying for a séjour, who hosts a
+ * location); it drives the colour and the edit/delete permission, mirroring
+ * `transaction.memberId`. Price/renter apply to "location" only.
+ */
+export const booking = pgTable("booking", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  kind: bookingKind("kind").notNull(),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  memberId: text("member_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "restrict" }),
+  renterName: text("renter_name").notNull().default(""),
+  priceCents: integer("price_cents"),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+  updatedAt: timestamp("updated_at")
+    .$defaultFn(() => new Date())
+    .notNull(),
+});
+
 export type User = typeof user.$inferSelect;
 export type Category = typeof category.$inferSelect;
 export type Transaction = typeof transaction.$inferSelect;
@@ -168,3 +196,5 @@ export type NewTransaction = typeof transaction.$inferInsert;
 export type Attachment = typeof attachment.$inferSelect;
 export type Settlement = typeof settlement.$inferSelect;
 export type NewSettlement = typeof settlement.$inferInsert;
+export type Booking = typeof booking.$inferSelect;
+export type NewBooking = typeof booking.$inferInsert;

@@ -1,8 +1,45 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { transaction, user, settlement, attachment, category } from "@/db/schema";
+import {
+  transaction,
+  user,
+  settlement,
+  attachment,
+  category,
+  booking,
+} from "@/db/schema";
+
+export type BookingRow = {
+  id: string;
+  kind: "sejour" | "location";
+  startDate: string;
+  endDate: string;
+  memberId: string;
+  memberName: string | null;
+  renterName: string;
+  priceCents: number | null;
+  notes: string;
+};
+
+export async function getBookings(): Promise<BookingRow[]> {
+  return db
+    .select({
+      id: booking.id,
+      kind: booking.kind,
+      startDate: booking.startDate,
+      endDate: booking.endDate,
+      memberId: booking.memberId,
+      memberName: user.name,
+      renterName: booking.renterName,
+      priceCents: booking.priceCents,
+      notes: booking.notes,
+    })
+    .from(booking)
+    .leftJoin(user, eq(booking.memberId, user.id))
+    .orderBy(asc(booking.startDate)) as Promise<BookingRow[]>;
+}
 
 export type AttachmentRow = {
   id: string;
