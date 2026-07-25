@@ -9,5 +9,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // `next build` copies src into .next/standalone, so without this every test
+    // is discovered twice after a local build (30 tests reported as 60).
+    exclude: ["**/node_modules/**", "**/.next/**"],
   },
 });
