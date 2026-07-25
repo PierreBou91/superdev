@@ -21,6 +21,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 import { CURRENT_VERSION } from "@/lib/changelog";
+import { isAdmin } from "@/lib/authz";
 
 type NavUser = { name: string; email: string; role?: string | null };
 
@@ -128,7 +129,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const isAdmin = user.role === "admin";
+  const isAdminUser = isAdmin(user.role);
 
   return (
     <div className="flex min-h-full flex-1">
@@ -136,7 +137,7 @@ export function AppShell({
       <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-sidebar-border bg-sidebar p-4 md:flex">
         <Brand />
         <div className="flex-1">
-          <NavLinks pathname={pathname} isAdmin={isAdmin} />
+          <NavLinks pathname={pathname} isAdmin={isAdminUser} />
         </div>
         <UserFooter user={user} />
       </aside>
@@ -158,7 +159,7 @@ export function AppShell({
               <div className="flex-1">
                 <NavLinks
                   pathname={pathname}
-                  isAdmin={isAdmin}
+                  isAdmin={isAdminUser}
                   onNavigate={() => setOpen(false)}
                 />
               </div>

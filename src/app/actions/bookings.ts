@@ -5,10 +5,10 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { booking } from "@/db/schema";
 import { getSession } from "@/lib/session";
+import { canMutateOwned } from "@/lib/authz";
+import { firstIssue, UNAUTHORIZED, type ActionResult } from "@/lib/actions";
 import { bookingInput, type BookingInput } from "@/lib/validators";
 import { findConflicts } from "@/lib/bookings";
-
-type ActionResult = { ok: true } | { ok: false; error: string };
 
 function revalidate() {
   revalidatePath("/reservations");
@@ -45,11 +45,11 @@ export async function createBooking(
   input: BookingInput,
 ): Promise<ActionResult> {
   const session = await getSession();
-  if (!session) return { ok: false, error: "Non autorisé" };
+  if (!session) return { ok: false, error: UNAUTHORIZED };
 
   const parsed = bookingInput.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Données invalides" };
+    return { ok: false, error: firstIssue(parsed.error) };
   }
 
   const conflicts = findConflicts(parsed.data, await existingRanges());
@@ -65,22 +65,23 @@ export async function updateBooking(
   input: BookingInput,
 ): Promise<ActionResult> {
   const session = await getSession();
-  if (!session) return { ok: false, error: "Non autorisé" };
+  if (!session) return { ok: false, error: UNAUTHORIZED };
 
   const existing = await db.query.booking.findFirst({
     where: eq(booking.id, id),
   });
   if (!existing) return { ok: false, error: "Réservation introuvable" };
 
-  const isOwner = existing.memberId === session.user.id;
-  const isAdmin = session.user.role === "admin";
-  if (!isOwner && !isAdmin) {
-    return { ok: false, error: "Vous ne pouvez modifier que vos propres réservations." };
+  if (!canMutateOwned(existing.memberId, session.user)) {
+    return {
+      ok: false,
+      error: "Vous ne pouvez modifier que vos propres réservations.",
+    };
   }
 
   const parsed = bookingInput.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Données invalides" };
+    return { ok: false, error: firstIssue(parsed.error) };
   }
 
   const conflicts = findConflicts(parsed.data, await existingRanges(), id);
@@ -96,17 +97,18 @@ export async function updateBooking(
 
 export async function deleteBooking(id: string): Promise<ActionResult> {
   const session = await getSession();
-  if (!session) return { ok: false, error: "Non autorisé" };
+  if (!session) return { ok: false, error: UNAUTHORIZED };
 
   const existing = await db.query.booking.findFirst({
     where: eq(booking.id, id),
   });
   if (!existing) return { ok: false, error: "Réservation introuvable" };
 
-  const isOwner = existing.memberId === session.user.id;
-  const isAdmin = session.user.role === "admin";
-  if (!isOwner && !isAdmin) {
-    return { ok: false, error: "Vous ne pouvez supprimer que vos propres réservations." };
+  if (!canMutateOwned(existing.memberId, session.user)) {
+    return {
+      ok: false,
+      error: "Vous ne pouvez supprimer que vos propres réservations.",
+    };
   }
 
   await db.delete(booking).where(eq(booking.id, id));

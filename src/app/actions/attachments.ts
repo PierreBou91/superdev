@@ -5,20 +5,21 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { attachment, transaction } from "@/db/schema";
 import { getSession } from "@/lib/session";
+import { canMutateOwned, type ActingUser } from "@/lib/authz";
+import { UNAUTHORIZED, type ActionResult } from "@/lib/actions";
 import {
   storage,
   MAX_UPLOAD_BYTES,
   ALLOWED_MIME,
 } from "@/lib/storage";
 
-type ActionResult = { ok: true } | { ok: false; error: string };
-
-async function canEditTransaction(txId: string, userId: string, isAdmin: boolean) {
+/** Attachments inherit the permissions of the transaction they belong to. */
+async function canEditTransaction(txId: string, user: ActingUser) {
   const tx = await db.query.transaction.findFirst({
     where: eq(transaction.id, txId),
   });
   if (!tx) return false;
-  return isAdmin || tx.memberId === userId;
+  return canMutateOwned(tx.memberId, user);
 }
 
 export async function uploadAttachment(
@@ -26,15 +27,14 @@ export async function uploadAttachment(
   formData: FormData,
 ): Promise<ActionResult> {
   const session = await getSession();
-  if (!session) return { ok: false, error: "Non autorisé" };
+  if (!session) return { ok: false, error: UNAUTHORIZED };
 
-  const allowed = await canEditTransaction(
-    transactionId,
-    session.user.id,
-    session.user.role === "admin",
-  );
+  const allowed = await canEditTransaction(transactionId, session.user);
   if (!allowed) {
-    return { ok: false, error: "Vous ne pouvez joindre un fichier qu’à vos propres opérations." };
+    return {
+      ok: false,
+      error: "Vous ne pouvez joindre un fichier qu’à vos propres opérations.",
+    };
   }
 
   const file = formData.get("file");
@@ -69,22 +69,25 @@ export async function uploadAttachment(
 
 export async function deleteAttachment(id: string): Promise<ActionResult> {
   const session = await getSession();
-  if (!session) return { ok: false, error: "Non autorisé" };
+  if (!session) return { ok: false, error: UNAUTHORIZED };
 
   const existing = await db.query.attachment.findFirst({
     where: eq(attachment.id, id),
   });
   if (!existing) return { ok: false, error: "Fichier introuvable" };
 
-  const allowed = await canEditTransaction(
-    existing.transactionId,
-    session.user.id,
-    session.user.role === "admin",
-  );
+  const allowed = await canEditTransaction(existing.transactionId, session.user);
   if (!allowed) return { ok: false, error: "Action non autorisée" };
 
-  await storage.delete(existing.storageKey);
+  // Row first, blob second: a failed delete here leaves an orphan file, which
+  // readers already tolerate — the reverse order could leave a live row
+  // pointing at a file that no longer exists.
   await db.delete(attachment).where(eq(attachment.id, id));
+  try {
+    await storage.delete(existing.storageKey);
+  } catch (err) {
+    console.error(`Failed to delete stored file ${existing.storageKey}:`, err);
+  }
 
   revalidatePath("/transactions");
   return { ok: true };
