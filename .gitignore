@@ -43,3 +43,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# MCP server config — `--scope project` writes API keys here, and this repo is
+# intended to go public. Keep credentials in machine-local config instead.
+.mcp.json
