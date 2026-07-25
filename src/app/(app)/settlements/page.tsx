@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/session";
 import { getMembers } from "@/lib/members";
 import { getSettlements } from "@/lib/queries";
 import { t } from "@/lib/i18n";
+import { isAdmin } from "@/lib/authz";
 
 export default async function SettlementsPage() {
   const user = await requireUser();
@@ -22,7 +23,7 @@ export default async function SettlementsPage() {
         settlements={settlements}
         members={members}
         currentUserId={user.id}
-        isAdmin={user.role === "admin"}
+        isAdmin={isAdmin(user.role)}
       />
     </div>
   );

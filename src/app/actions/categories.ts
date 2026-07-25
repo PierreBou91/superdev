@@ -5,14 +5,14 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { category } from "@/db/schema";
 import { getSession } from "@/lib/session";
-
-type ActionResult = { ok: true } | { ok: false; error: string };
+import { isAdmin } from "@/lib/authz";
+import { UNAUTHORIZED, type ActionResult } from "@/lib/actions";
 
 /** Returns an error message if the caller isn't an admin, else null. */
 async function adminGuard(): Promise<string | null> {
   const session = await getSession();
-  if (!session) return "Non autorisé";
-  if (session.user.role !== "admin") return "Réservé à l’administrateur";
+  if (!session) return UNAUTHORIZED;
+  if (!isAdmin(session.user.role)) return "Réservé à l’administrateur";
   return null;
 }
 

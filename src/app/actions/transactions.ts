@@ -3,12 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { transaction } from "@/db/schema";
+import { attachment, transaction } from "@/db/schema";
 import { getSession } from "@/lib/session";
+import { canMutateOwned } from "@/lib/authz";
+import {
+  firstIssue,
+  UNAUTHORIZED,
+  type ActionResult,
+  type ActionResultWith,
+} from "@/lib/actions";
+import { storage } from "@/lib/storage";
 import { transactionInput, type TransactionInput } from "@/lib/validators";
-
-type ActionResult = { ok: true } | { ok: false; error: string };
-type CreateResult = { ok: true; id: string } | { ok: false; error: string };
 
 function revalidate() {
   revalidatePath("/transactions");
@@ -18,13 +23,13 @@ function revalidate() {
 
 export async function createTransaction(
   input: TransactionInput,
-): Promise<CreateResult> {
+): Promise<ActionResultWith<{ id: string }>> {
   const session = await getSession();
-  if (!session) return { ok: false, error: "Non autorisé" };
+  if (!session) return { ok: false, error: UNAUTHORIZED };
 
   const parsed = transactionInput.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Données invalides" };
+    return { ok: false, error: firstIssue(parsed.error) };
   }
 
   const [created] = await db
@@ -48,22 +53,23 @@ export async function updateTransaction(
   input: TransactionInput,
 ): Promise<ActionResult> {
   const session = await getSession();
-  if (!session) return { ok: false, error: "Non autorisé" };
+  if (!session) return { ok: false, error: UNAUTHORIZED };
 
   const existing = await db.query.transaction.findFirst({
     where: eq(transaction.id, id),
   });
   if (!existing) return { ok: false, error: "Opération introuvable" };
 
-  const isOwner = existing.memberId === session.user.id;
-  const isAdmin = session.user.role === "admin";
-  if (!isOwner && !isAdmin) {
-    return { ok: false, error: "Vous ne pouvez modifier que vos propres opérations." };
+  if (!canMutateOwned(existing.memberId, session.user)) {
+    return {
+      ok: false,
+      error: "Vous ne pouvez modifier que vos propres opérations.",
+    };
   }
 
   const parsed = transactionInput.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Données invalides" };
+    return { ok: false, error: firstIssue(parsed.error) };
   }
 
   await db
@@ -85,20 +91,41 @@ export async function updateTransaction(
 
 export async function deleteTransaction(id: string): Promise<ActionResult> {
   const session = await getSession();
-  if (!session) return { ok: false, error: "Non autorisé" };
+  if (!session) return { ok: false, error: UNAUTHORIZED };
 
   const existing = await db.query.transaction.findFirst({
     where: eq(transaction.id, id),
   });
   if (!existing) return { ok: false, error: "Opération introuvable" };
 
-  const isOwner = existing.memberId === session.user.id;
-  const isAdmin = session.user.role === "admin";
-  if (!isOwner && !isAdmin) {
-    return { ok: false, error: "Vous ne pouvez supprimer que vos propres opérations." };
+  if (!canMutateOwned(existing.memberId, session.user)) {
+    return {
+      ok: false,
+      error: "Vous ne pouvez supprimer que vos propres opérations.",
+    };
   }
 
+  // Collect the stored files before the rows disappear: `attachment` cascades on
+  // transaction delete, which would otherwise leave the blobs on the volume with
+  // nothing referencing them.
+  const attachments = await db
+    .select({ storageKey: attachment.storageKey })
+    .from(attachment)
+    .where(eq(attachment.transactionId, id));
+
   await db.delete(transaction).where(eq(transaction.id, id));
+
+  // Delete blobs only after the DB is authoritative. A failure here leaves an
+  // orphan file (harmless — readers already tolerate a missing blob), whereas
+  // deleting first could leave a live row pointing at a file that is gone.
+  for (const { storageKey } of attachments) {
+    try {
+      await storage.delete(storageKey);
+    } catch (err) {
+      console.error(`Failed to delete stored file ${storageKey}:`, err);
+    }
+  }
+
   revalidate();
   return { ok: true };
 }

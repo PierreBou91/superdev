@@ -32,6 +32,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { t } from "@/lib/i18n";
+import { isAppRole, type AppRole } from "@/lib/authz";
+
+type SetRoleArg = Parameters<typeof authClient.admin.setRole>[0]["role"];
 
 type ManagedUser = {
   id: string;
@@ -88,10 +91,14 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
     load();
   }
 
-  async function changeRole(u: ManagedUser, role: string) {
+  async function changeRole(u: ManagedUser, role: AppRole) {
     const { error } = await authClient.admin.setRole({
       userId: u.id,
-      role: role as "admin" | "user",
+      // Better Auth's client types expose only its built-in "admin" | "user"
+      // union and don't reflect the roles configured in src/lib/auth.ts
+      // ("admin" | "member"). Widening to the parameter's own type keeps this
+      // honest — and it stops compiling if the library ever narrows it further.
+      role: role as SetRoleArg,
     });
     if (error) {
       toast.error("Changement de rôle impossible.");
@@ -137,7 +144,7 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
                   <TableCell>
                     <Select
                       value={u.role ?? "member"}
-                      onValueChange={(v) => v && changeRole(u, v)}
+                      onValueChange={(v) => v && isAppRole(v) && changeRole(u, v)}
                       disabled={isSelf}
                     >
                       <SelectTrigger size="sm" className="w-36">

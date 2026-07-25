@@ -5,6 +5,7 @@ import { getMembers } from "@/lib/members";
 import { getActiveCategories } from "@/lib/categories";
 import { getBookings } from "@/lib/queries";
 import { t } from "@/lib/i18n";
+import { isAdmin } from "@/lib/authz";
 
 export default async function ReservationsPage() {
   const user = await requireUser();
@@ -22,7 +23,7 @@ export default async function ReservationsPage() {
         members={members}
         categories={categories.map((c) => ({ id: c.id, label: c.label }))}
         currentUserId={user.id}
-        isAdmin={user.role === "admin"}
+        isAdmin={isAdmin(user.role)}
       />
     </div>
   );
