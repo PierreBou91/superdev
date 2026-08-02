@@ -89,6 +89,110 @@ describe("computeBalances", () => {
   });
 });
 
+describe("computeBalances with a complice (sharesCosts: false)", () => {
+  // Four propriétaires plus one complice, who holds no share of the flat.
+  const withComplice: BalanceMember[] = [
+    ...members,
+    { id: "e", name: "E", sharesCosts: false },
+  ];
+
+  it("reimburses a complice's expense in full and charges only the owners", () => {
+    // THE regression test. The tempting implementation — leave the complice out
+    // of the members array entirely — makes this 300 € vanish at balances.ts's
+    // `if (!contribution.has(tx.memberId)) continue`, and every assertion about
+    // the other four still passes because the balances keep summing to zero.
+    const txns: BalanceTxn[] = [
+      { kind: "expense", memberId: "e", amountCents: 30000 },
+    ];
+    const res = computeBalances(withComplice, txns);
+    expect(balanceOf(res, "e")).toBe(30000); // owed every cent back
+    expect(balanceOf(res, "a")).toBe(-7500); // 300 ÷ 4, not ÷ 5
+    expect(balanceOf(res, "b")).toBe(-7500);
+    expect(balanceOf(res, "c")).toBe(-7500);
+    expect(balanceOf(res, "d")).toBe(-7500);
+    expect(sum(res)).toBe(0);
+  });
+
+  it("makes a complice owe back money they collected for the flat", () => {
+    const txns: BalanceTxn[] = [
+      { kind: "income", memberId: "e", amountCents: 60000 },
+    ];
+    const res = computeBalances(withComplice, txns);
+    expect(balanceOf(res, "e")).toBe(-60000); // owes it to the owners
+    expect(balanceOf(res, "a")).toBe(15000); // 600 ÷ 4
+    expect(sum(res)).toBe(0);
+  });
+
+  it("leaves the owners' balances untouched when a complice joins", () => {
+    // Adding a member normally re-splits all history ÷N. It must not here.
+    const txns: BalanceTxn[] = [
+      { kind: "expense", memberId: "a", amountCents: 10000 },
+    ];
+    const before = computeBalances(members, txns);
+    const after = computeBalances(withComplice, txns);
+    for (const id of ["a", "b", "c", "d"]) {
+      expect(balanceOf(after, id)).toBe(balanceOf(before, id));
+    }
+    expect(balanceOf(after, "e")).toBe(0);
+    expect(sum(after)).toBe(0);
+  });
+
+  it("settles a debt between an owner and a complice", () => {
+    const txns: BalanceTxn[] = [
+      { kind: "expense", memberId: "e", amountCents: 30000 },
+    ];
+    // Each owner reimburses their 75 €; the complice ends square.
+    const settlements: BalanceSettlement[] = [
+      { fromUserId: "a", toUserId: "e", amountCents: 7500 },
+      { fromUserId: "b", toUserId: "e", amountCents: 7500 },
+      { fromUserId: "c", toUserId: "e", amountCents: 7500 },
+      { fromUserId: "d", toUserId: "e", amountCents: 7500 },
+    ];
+    const res = computeBalances(withComplice, txns, settlements);
+    res.forEach((r) => expect(r.balanceCents).toBe(0));
+    expect(simplifyDebts(res)).toEqual([]);
+  });
+
+  it("keeps the sum at zero on an uneven split with a complice present", () => {
+    // 10001 across 4 owners leaves a 1-cent remainder; the complice takes none.
+    const txns: BalanceTxn[] = [
+      { kind: "expense", memberId: "e", amountCents: 10001 },
+    ];
+    const res = computeBalances(withComplice, txns);
+    expect(sum(res)).toBe(0);
+    expect(balanceOf(res, "e")).toBe(10001);
+    const owed = ["a", "b", "c", "d"].map((id) => -balanceOf(res, id));
+    expect(owed.reduce((x, y) => x + y, 0)).toBe(10001);
+  });
+
+  it("falls back to splitting across everyone when nobody shares costs", () => {
+    const nobody: BalanceMember[] = members.map((m) => ({
+      ...m,
+      sharesCosts: false,
+    }));
+    const txns: BalanceTxn[] = [
+      { kind: "expense", memberId: "a", amountCents: 10000 },
+    ];
+    const res = computeBalances(nobody, txns);
+    // The invariant simplifyDebts relies on must hold even here.
+    expect(sum(res)).toBe(0);
+    expect(balanceOf(res, "a")).toBe(7500);
+  });
+
+  it("treats an explicit sharesCosts: true exactly like an absent flag", () => {
+    const explicit: BalanceMember[] = members.map((m) => ({
+      ...m,
+      sharesCosts: true,
+    }));
+    const txns: BalanceTxn[] = [
+      { kind: "expense", memberId: "a", amountCents: 10000 },
+    ];
+    expect(computeBalances(explicit, txns)).toEqual(
+      computeBalances(members, txns),
+    );
+  });
+});
+
 describe("simplifyDebts", () => {
   it("produces transfers that conserve every balance", () => {
     const txns: BalanceTxn[] = [

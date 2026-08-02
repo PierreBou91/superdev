@@ -24,6 +24,14 @@ export const user = pgTable("user", {
   image: text("image"),
   // admin plugin
   role: text("role").default("member"),
+  /**
+   * Whether this member is included when the net pot is split. Orthogonal to
+   * `role`: `role` answers "what may they do", this answers "do they own a
+   * share". A "complice du 556" helps out and can advance or collect money —
+   * every cent of which is reimbursed — but never carries part of the costs.
+   * Defaults to true so every existing member stays a propriétaire.
+   */
+  sharesCosts: boolean("shares_costs").notNull().default(true),
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires"),

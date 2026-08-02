@@ -33,17 +33,13 @@ import {
 } from "@/components/ui/dialog";
 import { t } from "@/lib/i18n";
 import { isAppRole, type AppRole } from "@/lib/authz";
+import {
+  listMembers,
+  setSharesCosts,
+  type ManagedMember as ManagedUser,
+} from "@/app/actions/members";
 
 type SetRoleArg = Parameters<typeof authClient.admin.setRole>[0]["role"];
-
-type ManagedUser = {
-  id: string;
-  name: string;
-  email: string;
-  role?: string | null;
-  banned?: boolean | null;
-  createdAt: string | Date;
-};
 
 function generatePassword(length = 12): string {
   const chars =
@@ -59,17 +55,17 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [resetUser, setResetUser] = useState<ManagedUser | null>(null);
 
+  // Read through our own server action rather than authClient.admin.listUsers:
+  // Better Auth doesn't know about `sharesCosts` and would not return it.
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await authClient.admin.listUsers({
-      query: { limit: 100, sortBy: "createdAt", sortDirection: "desc" },
-    });
+    const res = await listMembers();
     setLoading(false);
-    if (error) {
-      toast.error("Impossible de charger les membres.");
+    if (!res.ok) {
+      toast.error(res.error);
       return;
     }
-    setUsers((data?.users as ManagedUser[]) ?? []);
+    setUsers(res.members);
   }, []);
 
   useEffect(() => {
@@ -108,6 +104,20 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
     load();
   }
 
+  async function changeSharesCosts(u: ManagedUser, sharesCosts: boolean) {
+    const res = await setSharesCosts(u.id, sharesCosts);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(
+      sharesCosts
+        ? `${u.name} participe au partage.`
+        : `${u.name} ne participe plus au partage.`,
+    );
+    load();
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between">
@@ -128,6 +138,7 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
               <TableHead>{t.admin.name}</TableHead>
               <TableHead>{t.admin.email}</TableHead>
               <TableHead>{t.admin.role}</TableHead>
+              <TableHead>{t.members.sharesCosts}</TableHead>
               <TableHead>Statut</TableHead>
               <TableHead className="text-right">{t.common.actions}</TableHead>
             </TableRow>
@@ -162,6 +173,30 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
                         </SelectItem>
                         <SelectItem value="member">
                           {t.admin.roleMember}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell>
+                    <Select
+                      value={u.sharesCosts ? "owner" : "complice"}
+                      onValueChange={(v) =>
+                        v && changeSharesCosts(u, v === "owner")
+                      }
+                    >
+                      <SelectTrigger size="sm" className="w-40">
+                        <SelectValue>
+                          {(v) =>
+                            v === "owner"
+                              ? t.members.owner
+                              : t.members.complice
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="owner">{t.members.owner}</SelectItem>
+                        <SelectItem value="complice">
+                          {t.members.complice}
                         </SelectItem>
                       </SelectContent>
                     </Select>
@@ -209,7 +244,7 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
             })}
             {!loading && users.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                   {t.common.none}
                 </TableCell>
               </TableRow>
@@ -243,6 +278,7 @@ function CreateUserDialog({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("member");
+  const [share, setShare] = useState("owner");
   const [password, setPassword] = useState(generatePassword());
   const [submitting, setSubmitting] = useState(false);
 
@@ -250,18 +286,25 @@ function CreateUserDialog({
     setName("");
     setEmail("");
     setRole("member");
+    setShare("owner");
     setPassword(generatePassword());
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
-    const { error } = await authClient.admin.createUser({
+    const { data, error } = await authClient.admin.createUser({
       name,
       email,
       password,
       role: role as "admin" | "user",
     });
+    // Better Auth doesn't know about `sharesCosts`, so the row lands on the DB
+    // default (propriétaire) and a complice is flipped immediately after.
+    if (!error && share === "complice" && data?.user?.id) {
+      const res = await setSharesCosts(data.user.id, false);
+      if (!res.ok) toast.error(res.error);
+    }
     setSubmitting(false);
     if (error) {
       toast.error(error.message ?? "Création impossible.");
@@ -321,6 +364,23 @@ function CreateUserDialog({
                 <SelectItem value="admin">{t.admin.roleAdmin}</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="new-share">{t.members.sharesCosts}</Label>
+            <Select value={share} onValueChange={(v) => v && setShare(v)}>
+              <SelectTrigger id="new-share" className="w-full">
+                <SelectValue>
+                  {(v) => (v === "owner" ? t.members.owner : t.members.complice)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="owner">{t.members.owner}</SelectItem>
+                <SelectItem value="complice">{t.members.complice}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {share === "owner" ? t.members.ownerHint : t.members.compliceHint}
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="new-password">{t.admin.tempPassword}</Label>

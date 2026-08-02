@@ -10,6 +10,24 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.4",
+    date: "2026-08-02",
+    changes: [
+      "On peut désormais faire partie du 556 sans détenir de part : l’administrateur choisit, pour chaque membre, « Propriétaire » ou « Complice du 556 ».",
+      "Un complice n’entre jamais dans le partage des dépenses et des revenus. Il peut malgré tout avancer une dépense — les propriétaires le remboursent alors intégralement — ou encaisser une somme pour le 556, qu’il leur reverse.",
+      "Pour le reste, un complice est un membre comme les autres : il réserve, saisit des dépenses et enregistre des remboursements.",
+      "Dans « Qui doit quoi », les complices sont signalés par un badge, avec une note rappelant comment leurs avances sont traitées.",
+      "Bienvenue à Gaetane, première complice du 556 😉",
+    ],
+  },
+  {
+    version: "1.3.1",
+    date: "2026-07-25",
+    changes: [
+      "Corrections techniques et fiabilisation des mises en ligne — rien de visible dans l’application.",
+    ],
+  },
+  {
     version: "1.3",
     date: "2026-06-27",
     changes: [

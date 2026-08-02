@@ -27,6 +27,33 @@ retired.** Data was already lost once under it.
 - If a generated migration contains `DROP`, `TRUNCATE`, or a destructive column
   rewrite, hand-audit and rewrite it before it ever reaches `main`.
 
+## Adding a new propriétaire rewrites every past balance
+
+**Open problem. Do not add a cost-sharing member to production until it is
+solved.** This is not a bug to fix in passing — it needs a decision first.
+
+Shares are computed at read time: `computeBalances` divides the *entire*
+history by however many cost-sharing members exist **right now**. There is no
+record of who held a share when a given expense was made.
+
+So adding a fifth propriétaire silently re-splits three years of expenses ÷5
+instead of ÷4 — retroactively. Every balance on the dashboard changes, nobody
+is told, and the numbers people already settled against are quietly wrong.
+Removing one, or flipping an existing member between Propriétaire and Complice,
+does the same in reverse. Nothing warns you; the balances still sum to zero,
+which is exactly what makes it dangerous.
+
+This is safe today only because the four propriétaires were seeded before any
+transaction existed and the split has never changed. `user.shares_costs` does
+**not** solve it — that flag says who shares costs *now*, not since when. It is
+what makes a Complice safe to add (they take no share at all, so no
+denominator changes), and nothing more.
+
+Whoever tackles this will need some notion of a share-holding period —
+e.g. `sharesFrom` / `sharesUntil` on the member, with `computeBalances`
+selecting the denominator per transaction date. Then every past balance stays
+exactly as it was. Until that exists, the capital split is effectively frozen.
+
 ## Deploy topology
 
 - Push to `main` → deploys **staging** only.

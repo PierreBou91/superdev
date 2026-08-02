@@ -53,6 +53,17 @@ export const t = {
     suggestedSettlements: "Remboursements suggérés",
     pays: "rembourse",
     noSuggestions: "Rien à rembourser pour le moment.",
+    compliceNote:
+      "Les complices du 556 ne participent pas au partage : leurs avances leur sont remboursées, et les sommes encaissées pour le 556 reviennent aux propriétaires.",
+  },
+  members: {
+    owner: "Propriétaire",
+    complice: "Complice du 556",
+    sharesCosts: "Part dans les comptes",
+    ownerHint: "Participe au partage des dépenses et des revenus.",
+    compliceHint:
+      "Ne participe pas au partage : tout ce qu’elle ou il avance est remboursé.",
+    lastOwner: "Il faut au moins un propriétaire.",
   },
   transactions: {
     title: "Dépenses & revenus",

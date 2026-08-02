@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "shares_costs" boolean DEFAULT true NOT NULL;
