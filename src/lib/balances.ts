@@ -17,6 +17,13 @@
  * A "complice du 556" holds no share: they can advance money for the flat (and
  * are reimbursed in full) or collect money on its behalf (which they owe back),
  * but the net cost of the flat is never charged to them.
+ *
+ * ⚠ Shares are computed at read time from the members who share costs *today*,
+ * with no record of who held a share when a given expense was made. Adding or
+ * removing a propriétaire therefore re-splits the whole history retroactively
+ * and silently changes every past balance. Safe only while the split never
+ * changes. See "Adding a new propriétaire rewrites every past balance" in
+ * AGENTS.md before touching the set of cost-sharing members.
  */
 
 export type BalanceMember = {

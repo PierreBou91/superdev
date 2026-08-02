@@ -13,9 +13,11 @@ export const RELEASES: Release[] = [
     version: "1.4",
     date: "2026-08-02",
     changes: [
-      "Marie rejoint le 556. Elle n’a pas de part dans l’appartement, donc elle n’est jamais comptée dans le partage des dépenses. Mais elle peut tout faire d’autre : réserver, enregistrer une dépense qu’elle a avancée (les propriétaires la remboursent intégralement), ou encaisser un paiement pour le 556 (qu’elle leur reverse).",
-      "Nouvelle distinction « Propriétaire » / « Complice du 556 » : l’administrateur choisit, pour chaque membre, s’il participe au partage des dépenses et des revenus.",
-      "Les complices apparaissent avec un badge dans « Qui doit quoi », et une note explique comment leurs avances sont traitées.",
+      "On peut désormais faire partie du 556 sans détenir de part : l’administrateur choisit, pour chaque membre, « Propriétaire » ou « Complice du 556 ».",
+      "Un complice n’entre jamais dans le partage des dépenses et des revenus. Il peut malgré tout avancer une dépense — les propriétaires le remboursent alors intégralement — ou encaisser une somme pour le 556, qu’il leur reverse.",
+      "Pour le reste, un complice est un membre comme les autres : il réserve, saisit des dépenses et enregistre des remboursements.",
+      "Dans « Qui doit quoi », les complices sont signalés par un badge, avec une note rappelant comment leurs avances sont traitées.",
+      "Bienvenue à Gaetane, première complice du 556 😉",
     ],
   },
   {
