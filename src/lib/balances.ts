@@ -2,16 +2,29 @@
  * Tricount-style balance engine. Pure functions, no I/O — unit tested.
  *
  * Model (all amounts integer EUR cents):
- *  - Every expense splits equally across all members.
+ *  - Every expense splits equally across the members who share the costs.
  *  - Income is a "negative expense" credited to the member who received it.
  *  - A member's contribution = expenses they paid − income they received.
- *  - netGroupCost = total expenses − total income; fair share = netGroupCost / N.
+ *  - netGroupCost = total expenses − total income; fair share = netGroupCost
+ *    divided among the cost-sharing members only.
  *  - balance = contribution − fairShare, then adjusted by recorded settlements.
  *  - Positive balance = the member is owed money (ahead). Negative = owes.
  *  Balances always sum to exactly zero.
+ *
+ * Two distinct questions, deliberately kept apart:
+ *  - *whose money is counted* — everyone's, always;
+ *  - *who carries a share of the cost* — only members with `sharesCosts`.
+ * A "complice du 556" holds no share: they can advance money for the flat (and
+ * are reimbursed in full) or collect money on its behalf (which they owe back),
+ * but the net cost of the flat is never charged to them.
  */
 
-export type BalanceMember = { id: string; name: string };
+export type BalanceMember = {
+  id: string;
+  name: string;
+  /** Absent means true, matching the `user.shares_costs` DB default. */
+  sharesCosts?: boolean;
+};
 export type BalanceTxn = {
   kind: "expense" | "income";
   memberId: string;
@@ -73,12 +86,24 @@ export function computeBalances(
   }
 
   const netGroupCost = totalExpenses - totalIncome;
-  const shares = splitEvenly(netGroupCost, ids.length);
+
+  // Only cost-sharing members are in the denominator. Note this is the *only*
+  // place the flag is consulted: every member above still has their payments
+  // and receipts counted, so a complice's spending can never go missing.
+  const shareholders = sorted.filter((m) => m.sharesCosts !== false);
+  // Degenerate case: with nobody sharing, a non-zero pot would have no one to
+  // absorb it and the balances would stop summing to zero — an invariant
+  // `simplifyDebts` depends on. Fall back to splitting across everyone.
+  const denominator = shareholders.length > 0 ? shareholders : sorted;
+  const shareAmounts = splitEvenly(netGroupCost, denominator.length);
+  const shareOf = new Map<string, number>(
+    denominator.map((m, i) => [m.id, shareAmounts[i]]),
+  );
 
   const balance = new Map<string, number>();
-  ids.forEach((id, i) => {
-    balance.set(id, contribution.get(id)! - shares[i]);
-  });
+  for (const id of ids) {
+    balance.set(id, contribution.get(id)! - (shareOf.get(id) ?? 0));
+  }
 
   // Apply settlements: A pays B → A owes less (balance up), B is owed less (down).
   for (const s of settlements) {

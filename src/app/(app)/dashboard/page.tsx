@@ -1,5 +1,6 @@
 import { ArrowRight, TrendingDown, TrendingUp, Scale } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/session";
 import { getMembers } from "@/lib/members";
@@ -38,6 +39,9 @@ export default async function DashboardPage() {
   const transfers = simplifyDebts(balances);
   const profit = computeProfitability(txns);
   const nameById = new Map(members.map((m) => [m.id, m.name]));
+  const complices = new Set(
+    members.filter((m) => !m.sharesCosts).map((m) => m.id),
+  );
 
   return (
     <div className="space-y-8">
@@ -85,7 +89,14 @@ export default async function DashboardPage() {
                     key={b.memberId}
                     className="flex items-center justify-between gap-4 rounded-lg px-2 py-1.5"
                   >
-                    <span className="font-medium">{b.name}</span>
+                    <span className="flex items-center gap-2 font-medium">
+                      {b.name}
+                      {complices.has(b.memberId) && (
+                        <Badge variant="outline" className="font-normal">
+                          {t.members.complice}
+                        </Badge>
+                      )}
+                    </span>
                     <div className="flex items-center gap-3">
                       {!settled && (
                         <span className="text-xs text-muted-foreground">
@@ -109,6 +120,11 @@ export default async function DashboardPage() {
                 );
               })}
             </ul>
+            {complices.size > 0 && (
+              <p className="mt-4 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+                {t.balances.compliceNote}
+              </p>
+            )}
           </CardContent>
         </Card>
 
