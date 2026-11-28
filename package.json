@@ -14,12 +14,11 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx --env-file=.env src/db/seed.ts",
-    "db:seed-data": "tsx --env-file=.env src/db/seed-data.ts",
-    "auth:generate": "better-auth generate --output ./src/db/auth-schema.ts"
+    "db:seed-data": "tsx --env-file=.env src/db/seed-data.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "better-auth": "~1.6.35",
+    "better-auth": "1.7.28",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
