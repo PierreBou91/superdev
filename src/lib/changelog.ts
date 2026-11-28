@@ -13,7 +13,7 @@ export const RELEASES: Release[] = [
     version: "1.4.1",
     date: "2026-11-28",
     changes: [
-      "Mise à jour des composants techniques de l’application — rien de visible dans l’application.",
+      "Mises à jour techniques et correctifs de sécurité — rien de visible dans l’application.",
     ],
   },
   {
