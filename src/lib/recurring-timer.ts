@@ -10,17 +10,28 @@ const globalForTimer = globalThis as unknown as {
 };
 
 /** Read on every run. Unset means on: only an explicit "off" stops posting. */
-function postingIsOff(): boolean {
+export function postingIsOff(): boolean {
   return process.env.RECURRING_POSTING?.trim().toLowerCase() === "off";
 }
 
 let running = false;
+let overlapLogged = false;
 
 async function run(): Promise<void> {
-  if (postingIsOff() || running) return;
+  if (postingIsOff()) return;
+  if (running) {
+    // An hour without finishing is a hang, and posting has stopped. Say so
+    // once, not every hour.
+    if (!overlapLogged) {
+      console.error("[recurring] previous run still in progress, skipping");
+      overlapLogged = true;
+    }
+    return;
+  }
+
   running = true;
-  const today = parisToday();
   try {
+    const today = parisToday();
     const { posted, late, failed } = await postDueExpenses(db, today);
     if (posted || late || failed) {
       console.log(
@@ -28,9 +39,10 @@ async function run(): Promise<void> {
       );
     }
   } catch (err) {
-    console.error(`[recurring] ${today} run failed: ${describeError(err)}`);
+    console.error(`[recurring] run failed: ${describeError(err)}`);
   } finally {
     running = false;
+    overlapLogged = false;
   }
 }
 

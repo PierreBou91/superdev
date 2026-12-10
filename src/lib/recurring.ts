@@ -9,6 +9,7 @@
 
 /** Months between two entries. Labels live in `t.recurring.frequencies`. */
 export const INTERVAL_MONTHS = [1, 2, 3, 6, 12] as const;
+export type IntervalMonths = (typeof INTERVAL_MONTHS)[number];
 
 export type Schedule = {
   nextOn: string;
@@ -17,13 +18,29 @@ export type Schedule = {
   active: boolean;
 };
 
-const parisDate = new Intl.DateTimeFormat("en-CA", {
+const parisDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
 });
 
-/** Today's date in Paris, where the flat and the family's bills are. */
+/**
+ * Today's date in Paris, where the flat and the family's bills are.
+ *
+ * Built from parts because the order and separators of a formatted date are
+ * locale data that may change with Node. Every comparison here is between
+ * strings, so a wrong shape would silently stop all posting: throw instead.
+ */
 export function parisToday(now: Date = new Date()): string {
-  return parisDate.format(now);
+  const parts = Object.fromEntries(
+    parisDate.formatToParts(now).map((part) => [part.type, part.value]),
+  );
+  const iso = `${parts.year}-${parts.month}-${parts.day}`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    throw new Error(`Unexpected date format: ${iso}`);
+  }
+  return iso;
 }
 
 /** The day part of an ISO date: "2027-01-05" -> 5. */

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   addMonths,
   dayAfter,
@@ -32,6 +32,42 @@ describe("parisToday", () => {
   it("is still the same day an hour earlier", () => {
     expect(parisToday(new Date("2026-12-10T22:30:00Z"))).toBe("2026-12-10");
     expect(parisToday(new Date("2026-07-10T21:30:00Z"))).toBe("2026-07-10");
+  });
+});
+
+describe("parisToday format", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is an ISO date that agrees with Paris time around every midnight", () => {
+    // Paris is UTC+1 or UTC+2. Work out which with the EU rule (last Sundays
+    // of March and October, 01:00 UTC) rather than by asking Intl again.
+    const lastSunday = (year: number, month: number) => {
+      const d = new Date(Date.UTC(year, month + 1, 0, 1));
+      d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+      return d.getTime();
+    };
+    const start = Date.UTC(2027, 0, 1, 21, 30);
+    for (let day = 0; day < 365; day++) {
+      for (const hour of [0, 1, 2, 3]) {
+        const now = start + (day * 24 + hour) * 3_600_000;
+        const summer = now >= lastSunday(2027, 2) && now < lastSunday(2027, 9);
+        const expected = new Date(now + (summer ? 2 : 1) * 3_600_000)
+          .toISOString()
+          .slice(0, 10);
+        const actual = parisToday(new Date(now));
+        expect(actual).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(actual).toBe(expected);
+      }
+    }
+  });
+
+  it("throws rather than return something that isn't an ISO date", () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts").mockReturnValue([
+      { type: "year", value: "27" },
+      { type: "month", value: "1" },
+      { type: "day", value: "5" },
+    ]);
+    expect(() => parisToday()).toThrow("Unexpected date format");
   });
 });
 
