@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   pgEnum,
@@ -6,6 +7,8 @@ import {
   timestamp,
   boolean,
   date,
+  check,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /* ------------------------------------------------------------------ */
@@ -111,6 +114,54 @@ export const category = pgTable("category", {
 });
 
 /**
+ * A rule that adds the same expense to `transaction` every `intervalMonths`.
+ * It is a template, never an accounting record: balances only read
+ * `transaction`, so changing or deleting a rule can't alter a past entry.
+ *
+ * `nextOn` is the only scheduling state. `dayOfMonth` is the intended day,
+ * kept so a rule on the 31st returns to the 31st after February. `revision`
+ * is raised by every change and every posting: a client sends back the one it
+ * loaded, so a stale form can't overwrite newer data.
+ */
+export const recurringExpense = pgTable(
+  "recurring_expense",
+  {
+    id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
+    amountCents: integer("amount_cents").notNull(),
+    description: text("description").notNull().default(""),
+    categoryId: text("category_id")
+      .notNull()
+      .default("other")
+      .references(() => category.id, { onDelete: "restrict" }),
+    intervalMonths: integer("interval_months").notNull(),
+    dayOfMonth: integer("day_of_month").notNull(),
+    nextOn: date("next_on").notNull(),
+    active: boolean("active").notNull().default(true),
+    revision: integer("revision").notNull().default(0),
+    createdAt: timestamp("created_at")
+      .$defaultFn(() => new Date())
+      .notNull(),
+    updatedAt: timestamp("updated_at")
+      .$defaultFn(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    check("recurring_expense_amount_positive", sql`${table.amountCents} > 0`),
+    check(
+      "recurring_expense_interval_positive",
+      sql`${table.intervalMonths} > 0`,
+    ),
+    check(
+      "recurring_expense_day_valid",
+      sql`${table.dayOfMonth} BETWEEN 1 AND 31`,
+    ),
+  ],
+);
+
+/**
  * One row per money movement. `kind` discriminates expense vs income.
  * `memberId` is the payer (expense) or receiver (income).
  * Amounts are integer EUR cents. Equal split is computed at read time,
@@ -135,7 +186,22 @@ export const transaction = pgTable("transaction", {
   updatedAt: timestamp("updated_at")
     .$defaultFn(() => new Date())
     .notNull(),
-});
+  // Both set only on entries added by a recurring rule. `recurringDueOn` is
+  // the date the entry was created for; unlike `occurredAt` nobody can edit
+  // it, and it outlives the rule.
+  recurringExpenseId: text("recurring_expense_id").references(
+    () => recurringExpense.id,
+    { onDelete: "set null" },
+  ),
+  recurringDueOn: date("recurring_due_on"),
+}, (table) => [
+  // At most one entry per rule and due date. NULLs are distinct, so
+  // hand-typed rows never conflict.
+  uniqueIndex("transaction_recurring_occurrence_idx").on(
+    table.recurringExpenseId,
+    table.recurringDueOn,
+  ),
+]);
 
 /** Files attached to a transaction (receipts), stored via the storage module. */
 export const attachment = pgTable("attachment", {
