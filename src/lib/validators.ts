@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INTERVAL_MONTHS } from "@/lib/recurring";
 
 const isoDate = z
   .string()
@@ -17,6 +18,21 @@ export const transactionInput = z.object({
   occurredAt: isoDate,
 });
 export type TransactionInput = z.infer<typeof transactionInput>;
+
+/** Terms of a recurring expense. "From tomorrow on" is checked by the action. */
+export const recurringExpenseInput = transactionInput
+  .pick({
+    memberId: true,
+    amountCents: true,
+    description: true,
+    categoryId: true,
+  })
+  .extend({
+    intervalMonths: z.literal(INTERVAL_MONTHS, "Fréquence invalide"),
+    // Unlike `isoDate`, rejects impossible dates such as 31 February.
+    nextOn: z.iso.date("Date invalide"),
+  });
+export type RecurringExpenseInput = z.infer<typeof recurringExpenseInput>;
 
 export const bookingInput = z
   .object({
