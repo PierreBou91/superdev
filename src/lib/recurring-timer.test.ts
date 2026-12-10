@@ -21,6 +21,8 @@ describe("recurring timer", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.resetModules();
+    // Not whatever the shell running the tests happens to have.
+    vi.stubEnv("RECURRING_POSTING", "on");
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
     post.mockReset().mockResolvedValue(nothing);
