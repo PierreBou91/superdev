@@ -8,6 +8,7 @@ import { getMembers } from "@/lib/members";
 import { getActiveCategories } from "@/lib/categories";
 import { getRecurringExpenses } from "@/lib/queries";
 import { parisToday } from "@/lib/recurring";
+import { postingIsOff } from "@/lib/recurring-timer";
 import { t } from "@/lib/i18n";
 
 export default async function RecurringExpensesPage() {
@@ -41,6 +42,7 @@ export default async function RecurringExpensesPage() {
         categories={categories.map((c) => ({ id: c.id, label: c.label }))}
         currentUserId={user.id}
         today={parisToday()}
+        postingOff={postingIsOff()}
       />
     </div>
   );

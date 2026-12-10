@@ -11,7 +11,10 @@ import {
   pauseRecurringExpense,
   resumeRecurringExpense,
 } from "@/app/actions/recurring";
-import { RecurringDialog } from "@/components/transactions/recurring-dialog";
+import {
+  RecurringDialog,
+  toastNoAnswer,
+} from "@/components/transactions/recurring-dialog";
 import { dueCount, isLate, nextFutureDate } from "@/lib/recurring";
 import { formatCents, formatLongISODate } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -32,6 +35,7 @@ export function RecurringManager({
   categories,
   currentUserId,
   today,
+  postingOff,
 }: {
   rules: RecurringExpenseRow[];
   members: { id: string; name: string }[];
@@ -39,6 +43,8 @@ export function RecurringManager({
   currentUserId: string;
   /** Today in Paris, from the server: the browser's clock isn't trusted. */
   today: string;
+  /** Automatic posting is switched off on this server. */
+  postingOff: boolean;
 }) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -62,12 +68,17 @@ export function RecurringManager({
 
   async function run(action: Promise<ActionResult>, success: string) {
     setBusy(true);
-    const result = await action;
-    setBusy(false);
-    if (result.ok) toast.success(success);
-    else toast.error(result.error);
-    // Also on failure: the usual cause is that this page is out of date.
-    router.refresh();
+    try {
+      const result = await action;
+      if (result.ok) toast.success(success);
+      else toast.error(result.error);
+      // Also on failure: the usual cause is that this page is out of date.
+      router.refresh();
+    } catch {
+      toastNoAnswer(() => router.refresh());
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function confirmDelete() {
@@ -81,6 +92,15 @@ export function RecurringManager({
 
   return (
     <div className="space-y-4">
+      {postingOff && (
+        <p
+          role="status"
+          className="rounded-xl border border-negative/40 bg-negative/10 px-4 py-3 text-sm font-medium text-negative"
+        >
+          {t.recurring.postingOff}
+        </p>
+      )}
+
       <div className="flex justify-end">
         <Button size="sm" onClick={openCreate}>
           <Plus className="size-4" />
@@ -97,7 +117,11 @@ export function RecurringManager({
           {rules.map((rule) => {
             const resume = () =>
               run(
-                resumeRecurringExpense(rule.id, rule.revision),
+                resumeRecurringExpense(
+                  rule.id,
+                  rule.revision,
+                  nextFutureDate(rule, today),
+                ),
                 t.recurring.resumed,
               );
             const category = rule.categoryLabel ?? rule.categoryId;
@@ -265,8 +289,13 @@ function RuleStatus({
   }
 
   return (
-    <p className="min-w-0 text-sm text-muted-foreground">
-      {t.recurring.next(formatLongISODate(rule.nextOn))}
-    </p>
+    <div className="min-w-0 space-y-1 text-sm">
+      {rule.nextOn === today && (
+        <Badge variant="outline">{t.recurring.dueToday}</Badge>
+      )}
+      <p className="text-muted-foreground">
+        {t.recurring.next(formatLongISODate(rule.nextOn))}
+      </p>
+    </div>
   );
 }

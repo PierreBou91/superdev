@@ -1,3 +1,5 @@
+import type { IntervalMonths } from "@/lib/recurring";
+
 /**
  * Centralized French UI copy. Single source of truth so a second language
  * could be added later without hunting strings across the codebase.
@@ -41,9 +43,11 @@ export const t = {
     download: "Télécharger",
     export: "Exporter",
     loading: "Chargement…",
+    refresh: "Actualiser",
     none: "Aucun",
     all: "Tous",
     required: "Ce champ est requis.",
+    invalidAmount: "Montant invalide.",
   },
   balances: {
     title: "Qui doit quoi",
@@ -101,7 +105,7 @@ export const t = {
       3: "Tous les 3 mois",
       6: "Tous les 6 mois",
       12: "Tous les ans",
-    } as Record<number, string>,
+    } satisfies Record<IntervalMonths, string>,
     paidBy: (name: string) => `payé par ${name}`,
     next: (date: string) => `Prochaine échéance le ${date}`,
     firstEntry: (date: string) =>
@@ -109,6 +113,8 @@ export const t = {
     tooEarly:
       "Choisissez une date à partir de demain. Les dépenses passées se saisissent à la main.",
     editHint: "Les opérations déjà ajoutées ne changent pas.",
+    postingOff: "L’ajout automatique est désactivé sur ce serveur.",
+    dueToday: "Échéance aujourd’hui",
     paused: "En pause",
     pausedHint: (date: string) =>
       `Si vous reprenez, la prochaine échéance sera le ${date}.`,
@@ -131,6 +137,8 @@ export const t = {
     resumed: "Récurrence reprise.",
     deleted: "Récurrence supprimée.",
     // Errors
+    noAnswer:
+      "Le serveur n’a pas répondu. Actualisez la page avant de recommencer.",
     missing: "Cette récurrence n’existe plus.",
     stale: "Cette récurrence vient de changer. Vérifiez et recommencez.",
     pending:

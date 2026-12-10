@@ -168,18 +168,24 @@ export function pauseRule(
   });
 }
 
-/** Resume a paused rule, or restart a late one. Missed dates are skipped. */
+/**
+ * Resume a paused rule, or restart a late one. Missed dates are skipped.
+ *
+ * `expectedNextOn` is the date the member was shown. On a page left open past
+ * midnight it may be out of date, and resuming would skip a date they were
+ * promised.
+ */
 export function resumeRule(
   db: Db,
   id: string,
   revision: number,
+  expectedNextOn: string,
   today: string,
 ): Promise<RuleChange> {
   return changeRule(db, id, revision, async (tx, rule) => {
-    await save(tx, rule, {
-      active: true,
-      nextOn: nextFutureDate(rule, today),
-    });
+    const nextOn = nextFutureDate(rule, today);
+    if (nextOn !== expectedNextOn) return "stale";
+    await save(tx, rule, { active: true, nextOn });
     return "ok";
   });
 }

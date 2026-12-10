@@ -2,6 +2,7 @@ import "server-only";
 import { asc, desc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
+import type { IntervalMonths } from "@/lib/recurring";
 import {
   transaction,
   user,
@@ -126,7 +127,7 @@ export type RecurringExpenseRow = {
   description: string;
   categoryId: string;
   categoryLabel: string | null;
-  intervalMonths: number;
+  intervalMonths: IntervalMonths;
   dayOfMonth: number;
   nextOn: string;
   active: boolean;

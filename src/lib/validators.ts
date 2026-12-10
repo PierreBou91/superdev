@@ -34,6 +34,13 @@ export const recurringExpenseInput = transactionInput
   });
 export type RecurringExpenseInput = z.infer<typeof recurringExpenseInput>;
 
+/** Which rule to change, and the revision the member was looking at. */
+export const recurringExpenseRef = z.object({
+  id: z.string().min(1),
+  revision: z.number().int().nonnegative(),
+});
+export type RecurringExpenseRef = z.infer<typeof recurringExpenseRef>;
+
 export const bookingInput = z
   .object({
     kind: z.enum(["sejour", "location"]),

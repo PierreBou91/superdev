@@ -20,6 +20,7 @@ import {
   resumeRule,
   updateRule,
   type Db,
+  type RuleChange,
 } from "@/lib/recurring-db";
 
 const serverUrl = process.env.TEST_DATABASE_URL;
@@ -77,7 +78,7 @@ describe.skipIf(!serverUrl)("recurring expenses on Postgres", () => {
     const rule = await db.query.recurringExpense.findFirst({
       where: (r, { eq }) => eq(r.id, id),
     });
-    return rule!;
+    return rule as NonNullable<typeof rule>;
   }
   const entries = () =>
     db.query.transaction.findMany({ orderBy: (t, { asc }) => asc(t.occurredAt) });
@@ -296,22 +297,81 @@ describe.skipIf(!serverUrl)("recurring expenses on Postgres", () => {
       expect(results.sort()).toEqual(["ok", "stale"]);
     });
 
-    it("posts old terms when an edit races the posting", async () => {
-      await seed();
-      const [summary, change] = await Promise.all([
-        postDueExpenses(db, TODAY),
-        updateRule(db, "r1", 0, edited, TODAY),
-      ]);
-      expect(summary.posted).toBe(1);
-      expect(["pending", "stale"]).toContain(change);
-      expect((await entries())[0].amountCents).toBe(4500);
+    // At midnight a member may still be changing a rule (their request read
+    // the old day) while the timer posts it. Either may win, but the outcome
+    // must be one of the two, never a mix. Repeated to hit both orders.
+    const YESTERDAY = "2027-01-04";
+    async function raceAgainstPosting(
+      change: () => Promise<RuleChange>,
+      check: (change: RuleChange) => Promise<void>,
+    ) {
+      const seen = new Set<RuleChange>();
+      for (let round = 0; round < 40; round++) {
+        await db.delete(schema.transaction);
+        await db.delete(schema.recurringExpense);
+        await seed();
+        // Posting reads the list of due rules first, so it always loses an
+        // even start. Delay the change by a few round trips to vary the order.
+        const delayedChange = async () => {
+          for (let i = 0; i < round % 4; i++) await sql`SELECT 1`;
+          return change();
+        };
+        const [, result] = await Promise.all([
+          postDueExpenses(db, TODAY),
+          delayedChange(),
+        ]);
+        seen.add(result);
+        await check(result);
+      }
+      // Both orders happened, or this proved less than it claims.
+      expect([...seen].sort()).toEqual(["ok", "stale"]);
+    }
+
+    it("posts exactly one set of terms when an edit races it", async () => {
+      await raceAgainstPosting(
+        () => updateRule(db, "r1", 0, { ...edited, nextOn: TODAY }, YESTERDAY),
+        async (result) => {
+          expect((await entries()).map((e) => e.amountCents)).toEqual([
+            result === "ok" ? 6000 : 4500,
+          ]);
+          expect((await ruleOf()).nextOn).toBe("2027-02-05");
+        },
+      );
+    });
+
+    it("posts or pauses when a pause races it, not both", async () => {
+      await raceAgainstPosting(
+        () => pauseRule(db, "r1", 0),
+        async (result) => {
+          expect(await entries()).toHaveLength(result === "ok" ? 0 : 1);
+          expect(await ruleOf()).toMatchObject(
+            result === "ok"
+              ? { active: false, nextOn: TODAY }
+              : { active: true, nextOn: "2027-02-05" },
+          );
+        },
+      );
+    });
+
+    it("posts or deletes when a deletion races it, not both", async () => {
+      await raceAgainstPosting(
+        () => deleteRule(db, "r1", 0),
+        async (result) => {
+          expect(await entries()).toHaveLength(result === "ok" ? 0 : 1);
+          expect(await ruleOf()).toEqual(
+            result === "ok"
+              ? undefined
+              : expect.objectContaining({ nextOn: "2027-02-05" }),
+          );
+        },
+      );
     });
 
     it("refuses every stale change", async () => {
       await seed({ nextOn: "2027-02-05", revision: 3 });
       expect(await updateRule(db, "r1", 2, edited, TODAY)).toBe("stale");
       expect(await pauseRule(db, "r1", 2)).toBe("stale");
-      expect(await resumeRule(db, "r1", 2, TODAY)).toBe("stale");
+      expect(await resumeRule(db, "r1", 2, "2027-02-05", TODAY)).toBe("stale");
       expect(await deleteRule(db, "r1", 2)).toBe("stale");
       expect(await ruleOf()).toMatchObject({ revision: 3, active: true });
     });
@@ -324,7 +384,9 @@ describe.skipIf(!serverUrl)("recurring expenses on Postgres", () => {
       await seed({ nextOn: "2027-02-05" });
       expect(await pauseRule(db, "r1", 0)).toBe("ok");
       expect((await postDueExpenses(db, "2027-04-05")).posted).toBe(0);
-      expect(await resumeRule(db, "r1", 1, "2027-04-05")).toBe("ok");
+      expect(await resumeRule(db, "r1", 1, "2027-05-05", "2027-04-05")).toBe(
+        "ok",
+      );
       expect(await ruleOf()).toMatchObject({
         active: true,
         nextOn: "2027-05-05",
@@ -336,9 +398,40 @@ describe.skipIf(!serverUrl)("recurring expenses on Postgres", () => {
 
     it("restarts a late rule from its next future date", async () => {
       await seed({ nextOn: "2026-10-05" });
-      expect(await resumeRule(db, "r1", 0, TODAY)).toBe("ok");
+      expect(await resumeRule(db, "r1", 0, "2027-02-05", TODAY)).toBe(
+        "ok",
+      );
       expect((await ruleOf()).nextOn).toBe("2027-02-05");
       expect(await entries()).toEqual([]);
+    });
+
+    it("refuses to resume from another date than the one shown", async () => {
+      // Shown on 4 January: "next date 5 January". Clicked after midnight.
+      await seed({ active: false });
+      expect(await resumeRule(db, "r1", 0, TODAY, YESTERDAY)).toBe("ok");
+      await pauseRule(db, "r1", 1);
+      expect(await resumeRule(db, "r1", 2, TODAY, TODAY)).toBe("stale");
+      expect(await ruleOf()).toMatchObject({ active: false, nextOn: TODAY });
+    });
+
+    it("skips an expense due today that was typed by hand", async () => {
+      // Re-releasing after a rollback, as described in AGENTS.md.
+      await seed();
+      await db.insert(schema.transaction).values({
+        kind: "expense",
+        memberId: terms.memberId,
+        amountCents: terms.amountCents,
+        categoryId: terms.categoryId,
+        occurredAt: TODAY,
+      });
+      expect(await pauseRule(db, "r1", 0)).toBe("ok");
+      expect(await resumeRule(db, "r1", 1, "2027-02-05", TODAY)).toBe("ok");
+      expect((await postDueExpenses(db, TODAY)).posted).toBe(0);
+      expect(await entries()).toHaveLength(1);
+      expect(await ruleOf()).toMatchObject({
+        active: true,
+        nextOn: "2027-02-05",
+      });
     });
 
     it("keeps entries and their due date when the rule is deleted", async () => {

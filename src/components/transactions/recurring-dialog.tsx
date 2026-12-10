@@ -8,7 +8,11 @@ import {
   createRecurringExpense,
   updateRecurringExpense,
 } from "@/app/actions/recurring";
-import { dayAfter, INTERVAL_MONTHS } from "@/lib/recurring";
+import {
+  dayAfter,
+  INTERVAL_MONTHS,
+  type IntervalMonths,
+} from "@/lib/recurring";
 import { formatLongISODate, parseAmountToCents } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -30,6 +34,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+/**
+ * The connection or the server failed, so the change may or may not have been
+ * made. Refreshing is left to the member: with the server out of reach, Next
+ * would swap this page, and the message, for the browser's error page.
+ */
+export function toastNoAnswer(refresh: () => void) {
+  toast.error(t.recurring.noAnswer, {
+    duration: 15_000,
+    action: { label: t.common.refresh, onClick: refresh },
+  });
+}
 
 type FormProps = {
   members: { id: string; name: string }[];
@@ -57,8 +73,13 @@ export function RecurringDialog({
             {t.recurring.subtitle}
           </DialogDescription>
         </DialogHeader>
-        {/* Unmounts on close, so every opening starts from fresh values. */}
-        <RecurringForm {...form} onClose={() => onOpenChange(false)} />
+        {/* Unmounts on close, so every opening starts from fresh values. The
+            key covers opening another rule during the closing animation. */}
+        <RecurringForm
+          key={form.editing?.id ?? "new"}
+          {...form}
+          onClose={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -77,7 +98,7 @@ function RecurringForm({
     editing ? (editing.amountCents / 100).toFixed(2).replace(".", ",") : "",
   );
   const [nextOn, setNextOn] = useState(editing?.nextOn ?? "");
-  const [intervalMonths, setIntervalMonths] = useState<number>(
+  const [intervalMonths, setIntervalMonths] = useState<IntervalMonths>(
     editing?.intervalMonths ?? 1,
   );
   const [memberId, setMemberId] = useState(editing?.memberId ?? currentUserId);
@@ -107,7 +128,7 @@ function RecurringForm({
     e.preventDefault();
     const amountCents = parseAmountToCents(amount);
     if (amountCents === null || amountCents <= 0) {
-      toast.error("Montant invalide.");
+      toast.error(t.common.invalidAmount);
       return;
     }
     if (tooEarly) {
@@ -118,29 +139,34 @@ function RecurringForm({
     const input: RecurringExpenseInput = {
       amountCents,
       nextOn,
-      intervalMonths:
-        intervalMonths as RecurringExpenseInput["intervalMonths"],
+      intervalMonths,
       memberId,
       categoryId,
       description,
     };
     setSubmitting(true);
-    const result = editing
-      ? await updateRecurringExpense(editing.id, editing.revision, input)
-      : await createRecurringExpense(input);
-    setSubmitting(false);
-
-    if (!result.ok) {
-      toast.error(result.error);
-      // An edit fails because the rule changed meanwhile, and this form would
-      // keep failing with the revision it loaded. Show the current rule.
-      if (editing) {
-        onChanged();
-        onClose();
+    try {
+      const result = editing
+        ? await updateRecurringExpense(editing.id, editing.revision, input)
+        : await createRecurringExpense(input);
+      if (!result.ok) {
+        toast.error(result.error);
+        // A refused new rule can be corrected here. An edit is refused
+        // because the rule changed meanwhile, and would keep failing with the
+        // revision this form loaded: show the current rule instead.
+        if (!editing) return;
+      } else {
+        toast.success(editing ? t.recurring.edited : t.recurring.added);
       }
+    } catch {
+      // Close rather than invite a second "save", which could create the rule
+      // twice.
+      toastNoAnswer(onChanged);
+      onClose();
       return;
+    } finally {
+      setSubmitting(false);
     }
-    toast.success(editing ? t.recurring.edited : t.recurring.added);
     onChanged();
     onClose();
   }
@@ -176,11 +202,11 @@ function RecurringForm({
         <Label>{t.recurring.frequency}</Label>
         <Select
           value={String(intervalMonths)}
-          onValueChange={(v) => v && setIntervalMonths(Number(v))}
+          onValueChange={(v) => v && setIntervalMonths(Number(v) as IntervalMonths)}
         >
           <SelectTrigger className="w-full">
             <SelectValue>
-              {(v) => t.recurring.frequencies[Number(v)]}
+              {(v) => t.recurring.frequencies[Number(v) as IntervalMonths]}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>

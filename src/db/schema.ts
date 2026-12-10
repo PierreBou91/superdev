@@ -10,6 +10,7 @@ import {
   check,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { IntervalMonths } from "../lib/recurring";
 
 /* ------------------------------------------------------------------ */
 /* Better Auth tables (user/session/account/verification).            */
@@ -136,7 +137,9 @@ export const recurringExpense = pgTable(
       .notNull()
       .default("other")
       .references(() => category.id, { onDelete: "restrict" }),
-    intervalMonths: integer("interval_months").notNull(),
+    intervalMonths: integer("interval_months")
+      .$type<IntervalMonths>()
+      .notNull(),
     dayOfMonth: integer("day_of_month").notNull(),
     nextOn: date("next_on").notNull(),
     active: boolean("active").notNull().default(true),
