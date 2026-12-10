@@ -85,6 +85,59 @@ export const t = {
     empty: "Aucune opération pour l’instant.",
     onlyOwnEdit: "Vous ne pouvez modifier que vos propres opérations.",
   },
+  recurring: {
+    title: "Récurrences",
+    subtitle:
+      "Les dépenses à venir, ajoutées automatiquement à leur date. Les dépenses passées se saisissent à la main.",
+    back: "Dépenses & revenus",
+    add: "Ajouter une récurrence",
+    edit: "Modifier la récurrence",
+    empty: "Aucune récurrence pour l’instant.",
+    nextOn: "Prochaine échéance",
+    frequency: "Fréquence",
+    frequencies: {
+      1: "Tous les mois",
+      2: "Tous les 2 mois",
+      3: "Tous les 3 mois",
+      6: "Tous les 6 mois",
+      12: "Tous les ans",
+    } as Record<number, string>,
+    paidBy: (name: string) => `payé par ${name}`,
+    next: (date: string) => `Prochaine échéance le ${date}`,
+    firstEntry: (date: string) =>
+      `La première opération sera ajoutée le ${date}. Ne la saisissez plus à la main.`,
+    tooEarly:
+      "Choisissez une date à partir de demain. Les dépenses passées se saisissent à la main.",
+    editHint: "Les opérations déjà ajoutées ne changent pas.",
+    paused: "En pause",
+    pausedHint: (date: string) =>
+      `Si vous reprenez, la prochaine échéance sera le ${date}.`,
+    pause: "Mettre en pause",
+    resume: "Reprendre",
+    late: (count: number) => `En retard (${count})`,
+    lateOne: "L’ajout automatique n’a pas encore eu lieu.",
+    lateMany:
+      "Rien n’a été ajouté pour ces dates. Saisissez-les à la main si besoin.",
+    restart: (date: string) => `Repartir au ${date}`,
+    deleteTitle: "Supprimer la récurrence",
+    deleteHint:
+      "Cette récurrence s’arrêtera. Les opérations déjà ajoutées sont conservées.",
+    deleteEntryHint: "Seule cette opération est supprimée, pas la récurrence.",
+    autoAdded: "Ajoutée automatiquement",
+    // Toasts
+    added: "Récurrence ajoutée.",
+    edited: "Récurrence modifiée.",
+    pausedDone: "Récurrence mise en pause.",
+    resumed: "Récurrence reprise.",
+    deleted: "Récurrence supprimée.",
+    // Errors
+    missing: "Cette récurrence n’existe plus.",
+    stale: "Cette récurrence vient de changer. Vérifiez et recommencez.",
+    pending:
+      "Cette récurrence a une échéance en attente. Réessayez plus tard, ou repartez à la prochaine échéance.",
+    unknownMember: "Membre introuvable.",
+    unknownCategory: "Catégorie introuvable.",
+  },
   settlements: {
     title: "Remboursements",
     add: "Enregistrer un remboursement",
