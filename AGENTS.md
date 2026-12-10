@@ -21,11 +21,34 @@ retired.** Data was already lost once under it.
 - New schema changes get a **new** numbered migration. `drizzle-kit generate`
   appends; that is the only accepted shape.
 - Why this is not merely stylistic: `scripts/migrate.mjs` runs on every container
-  boot and identifies applied migrations **by SHA-256 of the file contents**.
-  Editing an applied migration changes its hash, so Drizzle treats it as pending
-  and re-runs it against a populated database.
+  boot. Drizzle stores each file's hash but never compares it. It runs only the
+  migrations whose `when` in `drizzle/meta/_journal.json` is later than the last
+  one applied. So **editing an applied migration is silently ignored**, and
+  databases drift apart. Regenerating one gives it a new `when`, so it runs again
+  and the container fails to start.
+- **A migration is frozen once it reaches staging**, meaning as soon as it is on
+  `main`. Any later change is a new migration.
 - If a generated migration contains `DROP`, `TRUNCATE`, or a destructive column
   rewrite, hand-audit and rewrite it before it ever reaches `main`.
+
+## Recurring rules write on their own
+
+The server posts due recurring expenses at boot and every hour. **Starting the
+server on any copy of the database writes to that copy**, whether from an image,
+`npm run dev` or `npm start`.
+
+- Set `RECURRING_POSTING=off` before starting on restored data, or fingerprints
+  will differ.
+- Before re-releasing after a rollback, set it in Dokploy first, and deploy. On
+  the Récurrences page, check every active rule whose next date is **today or
+  earlier** (marked « Échéance aujourd'hui » or « En retard »). If its expense
+  was typed by hand meanwhile, restart the rule if it is late, or pause then
+  resume it: both skip today and the past. Only then remove the switch and
+  redeploy. Otherwise that expense is posted twice.
+- After changing the posting code or its tables, run the database tests, which
+  `npm test` skips: `TEST_DATABASE_URL=<throwaway Postgres> npm run
+  test:integration`.
+- Never drop `recurring_expense` or the `recurring_*` columns of `transaction`.
 
 ## Adding a new propriétaire rewrites every past balance
 

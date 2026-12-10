@@ -15,6 +15,13 @@
       "when": 1785668990796,
       "tag": "0001_flawless_klaw",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796929402482,
+      "tag": "0002_cool_glorian",
+      "breakpoints": true
     }
   ]
 }

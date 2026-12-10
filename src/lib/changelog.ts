@@ -10,6 +10,16 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: "1.5",
+    date: "2026-12-10",
+    changes: [
+      "Récurrences : une dépense régulière, comme l’assurance ou l’électricité, s’ajoute désormais toute seule à chaque échéance. Pour en créer une : « Dépenses & revenus », puis « Récurrences ».",
+      "Une fois la récurrence créée, ne saisissez plus cette dépense à la main : elle serait comptée deux fois.",
+      "Les opérations ajoutées automatiquement sont signalées par une icône et se modifient comme les autres.",
+      "Modifier, mettre en pause ou supprimer une récurrence ne change jamais les opérations déjà ajoutées. Les dépenses passées se saisissent toujours à la main.",
+    ],
+  },
+  {
     version: "1.4.1",
     date: "2026-11-28",
     changes: [

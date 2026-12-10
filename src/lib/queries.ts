@@ -2,6 +2,7 @@ import "server-only";
 import { asc, desc, eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
+import type { IntervalMonths } from "@/lib/recurring";
 import {
   transaction,
   user,
@@ -9,6 +10,7 @@ import {
   attachment,
   category,
   booking,
+  recurringExpense,
 } from "@/db/schema";
 
 export type BookingRow = {
@@ -88,6 +90,10 @@ export type TransactionRow = {
   occurredAt: string;
   memberId: string;
   memberName: string | null;
+  /** The recurring rule that added this entry, if it still exists. */
+  recurringExpenseId: string | null;
+  /** Set on every entry added by a rule, even once the rule is deleted. */
+  recurringDueOn: string | null;
 };
 
 export async function getTransactions(): Promise<TransactionRow[]> {
@@ -102,6 +108,8 @@ export async function getTransactions(): Promise<TransactionRow[]> {
       occurredAt: transaction.occurredAt,
       memberId: transaction.memberId,
       memberName: user.name,
+      recurringExpenseId: transaction.recurringExpenseId,
+      recurringDueOn: transaction.recurringDueOn,
     })
     .from(transaction)
     .leftJoin(user, eq(transaction.memberId, user.id))
@@ -109,6 +117,48 @@ export async function getTransactions(): Promise<TransactionRow[]> {
     .orderBy(desc(transaction.occurredAt), desc(transaction.createdAt)) as Promise<
     TransactionRow[]
   >;
+}
+
+export type RecurringExpenseRow = {
+  id: string;
+  memberId: string;
+  memberName: string | null;
+  amountCents: number;
+  description: string;
+  categoryId: string;
+  categoryLabel: string | null;
+  intervalMonths: IntervalMonths;
+  dayOfMonth: number;
+  nextOn: string;
+  active: boolean;
+  revision: number;
+};
+
+/** Recurring rules: active ones first, then by next date. */
+export async function getRecurringExpenses(): Promise<RecurringExpenseRow[]> {
+  return db
+    .select({
+      id: recurringExpense.id,
+      memberId: recurringExpense.memberId,
+      memberName: user.name,
+      amountCents: recurringExpense.amountCents,
+      description: recurringExpense.description,
+      categoryId: recurringExpense.categoryId,
+      categoryLabel: category.label,
+      intervalMonths: recurringExpense.intervalMonths,
+      dayOfMonth: recurringExpense.dayOfMonth,
+      nextOn: recurringExpense.nextOn,
+      active: recurringExpense.active,
+      revision: recurringExpense.revision,
+    })
+    .from(recurringExpense)
+    .leftJoin(user, eq(recurringExpense.memberId, user.id))
+    .leftJoin(category, eq(recurringExpense.categoryId, category.id))
+    .orderBy(
+      desc(recurringExpense.active),
+      asc(recurringExpense.nextOn),
+      asc(recurringExpense.createdAt),
+    );
 }
 
 export type SettlementRow = {
