@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Pencil, Trash2, Plus, Paperclip } from "lucide-react";
+import { Pencil, Trash2, Plus, Paperclip, Repeat } from "lucide-react";
 import type { Member } from "@/lib/members";
 import type { TransactionRow, AttachmentRow } from "@/lib/queries";
 import { deleteTransaction } from "@/app/actions/transactions";
@@ -205,6 +205,16 @@ export function TransactionsTable({
                           <span className="text-muted-foreground">—</span>
                         )}
                       </span>
+                      {tx.recurringDueOn && (
+                        <span
+                          role="img"
+                          aria-label={t.recurring.autoAdded}
+                          title={t.recurring.autoAdded}
+                          className="shrink-0 text-muted-foreground"
+                        >
+                          <Repeat className="size-3.5" />
+                        </span>
+                      )}
                       {nAttach > 0 && (
                         <button
                           type="button"
@@ -304,6 +314,8 @@ export function TransactionsTable({
             </DialogTitle>
             <DialogDescription>
               Cette opération sera définitivement supprimée.
+              {deleting?.recurringExpenseId &&
+                ` ${t.recurring.deleteEntryHint}`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

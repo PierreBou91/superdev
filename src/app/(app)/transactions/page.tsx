@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { Repeat } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { TransactionsTable } from "@/components/transactions/transactions-table";
 import { ExportMenu } from "@/components/transactions/export-menu";
@@ -22,7 +25,20 @@ export default async function TransactionsPage() {
       <PageHeader
         title={t.transactions.title}
         description="Saisissez les dépenses et les revenus du 556."
-        action={<ExportMenu />}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/transactions/recurrences" />}
+            >
+              <Repeat className="size-4" />
+              {t.recurring.title}
+            </Button>
+            <ExportMenu />
+          </div>
+        }
       />
       <TransactionsTable
         transactions={transactions}

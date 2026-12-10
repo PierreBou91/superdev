@@ -38,6 +38,17 @@ export function formatDate(date: Date | string): string {
   return dateFmt.format(typeof date === "string" ? new Date(date) : date);
 }
 
+const longDateFmt = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** Format an ISO date for use in a sentence, e.g. "1er janvier 2027". */
+export function formatLongISODate(iso: string): string {
+  return longDateFmt.format(parseISODate(iso)).replace(/^1 /, "1er ");
+}
+
 /** Parse an ISO "yyyy-mm-dd" string into a local Date (no timezone shift). */
 export function parseISODate(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);
